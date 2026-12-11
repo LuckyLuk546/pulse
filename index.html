@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pulse fitness</title>
-<meta name="claude:search" content="A personal fitness tracker in a dark phone-app style. A profile with a cropped round selfie that can get a sunset poster filter, plus sex, age, height, weight, target weight and goal drives a calorie and macro calculator and an auto-generated training program built from the equipment the user ticks in a settings list. The home screen shows a progress ring for today's training or the rest window countdown, plus cards for strength, cardio and nutrition with set tracking, rest timers, an interval timer and weekly weigh-in reminders with a trend check, and a meal log where a photo and short note give an AI calorie estimate.">
+<meta name="claude:search" content="A personal fitness tracker in a dark phone-app style. A profile with a cropped round selfie that can get a sunset poster filter, plus sex, age, height, weight, target weight and goal drives a calorie and macro calculator and an auto-generated training program built from the equipment the user ticks in a settings list. The home screen shows a progress ring for today's training or the rest window countdown, plus cards for strength, cardio and nutrition with set tracking with weights and reps, progression targets, a full history log, rest timers, an interval timer and weekly weigh-in reminders with a trend check, and a meal log where a photo and short note give an AI calorie estimate.">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#000000">
 <link rel="icon" href="icon-192.png">
@@ -92,7 +92,8 @@ header>div{max-width:520px;margin:0 auto;display:flex;justify-content:space-betw
 .ex .nm b{display:block}
 .ex.done .nm b{color:var(--ok)}
 .sets{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
-.sets button{width:44px;padding:0;border:2px solid var(--line);background:transparent;color:var(--mute)}
+.tgt{display:block;font-weight:800;margin-top:2px}.tgt em{font-style:normal;color:var(--ok)}
+.sets button{min-width:44px;padding:0 8px;border:2px solid var(--line);background:transparent;color:var(--mute)}
 .sets button.on{background:var(--str);border-color:var(--str);color:#111}
 .go{background:var(--car);color:#111}
 .chk{width:44px;padding:0;font-size:20px}
@@ -276,6 +277,14 @@ header>div{max-width:520px;margin:0 auto;display:flex;justify-content:space-betw
   <input type="range" id="cZoom" min="1" max="4" step="0.01" value="1" aria-label="Zoom">
   <div class="row"><button id="cNo">Cancel</button><button id="cOk" class="go" style="background:var(--nut)">Use photo</button></div>
 </div></div>
+<div id="setm" class="ov" role="dialog" aria-label="Log set"><div class="box" style="width:min(360px,92vw)">
+  <h2 id="smT"></h2><small id="smS"></small>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px">
+    <div id="smKgW"><label for="smKg" class="mute" style="font-size:13px">Weight (kg)</label><input id="smKg" type="number" step="0.5" min="0" inputmode="decimal"></div>
+    <div><label for="smR" id="smRL" class="mute" style="font-size:13px">Reps done</label><input id="smR" type="number" min="1" inputmode="numeric"></div>
+  </div>
+  <div class="row"><button id="smSave" class="go" style="background:var(--str);flex:2">Save set</button><button id="smUndo">Undo</button><button id="smX">Cancel</button></div>
+</div></div>
 <div id="eqm" class="ov" role="dialog" aria-label="Equipment"><div class="box">
   <h2 id="eqTitle"></h2>
   <small>Untick what you don't have. Your program is rebuilt from what's left.</small>
@@ -345,12 +354,17 @@ try{D=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!D||!D.v)D={v:2,restH:24,session:{start:Date.now(),checks:{},fin:null},hist:[],meals:{}};
 if(D.v<3){D.v=3;D.profile={name:'',sex:'m',age:30,h:180,w:80,tw:78,goal:'muscle',days:4,cardio:'auto',set:false};D.eq={};D.session.program=null;D.session.idx=D.hist.length}
 if(!D.wlog)D.wlog=[];
+/* Long-term record: every action is appended to D.log; finished sessions go to D.sessions; best set per session per exercise to D.lifts */
+if(!D.log)D.log=[];if(!D.sessions)D.sessions=[];if(!D.lifts)D.lifts={};
+if(!D.session.sets)D.session.sets={};
+if(D.session.program&&D.session.program.list.some(e=>e.t==='s'&&e.w===undefined))D.session.program=null;
+function LOG(type,o){D.log.push(Object.assign({t:Date.now(),type,sid:D.session.start},o||{}));if(D.log.length>50000)D.log=D.log.slice(-50000)}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}};
 /* Weigh-ins: reminder every 7 days + trend check */
 const DAY=864e5;
 const lastW=()=>D.wlog[D.wlog.length-1];
 const wDue=()=>!lastW()||Date.now()-lastW().t>=7*DAY;
-function logWeight(w){w=Math.round(w*10)/10;if(!(w>=35&&w<=250))return false;D.wlog.push({t:Date.now(),w});D.wlog=D.wlog.slice(-104);D.profile.w=w;D.profile.set=true;save();return true}
+function logWeight(w){w=Math.round(w*10)/10;if(!(w>=35&&w<=250))return false;D.wlog.push({t:Date.now(),w});LOG('weight',{kg:w});D.profile.w=w;D.profile.set=true;save();return true}
 function trend(){
   const l=D.wlog,last=lastW();if(!last)return null;
   const old=[...l].reverse().find(e=>last.t-e.t>=10*DAY&&last.t-e.t<=35*DAY);if(!old)return null;
@@ -400,7 +414,9 @@ function build(idx){
     if(x[0]==='plank')reps='45 sec';else if(x[0]==='deadbug')reps='10 / side';else if(pat==='calves')reps='15–20';
     else if(['pullup','chin','tablerow'].includes(x[0]))reps=mus?'6–10':'8–12';
     if(['bss','revlunge','dblunge','slrdl','bridge','dbrow','kbrow'].includes(x[0]))reps+=' / side';
-    list.push({id:x[0],t:'s',name:x[1],sets:comp&&mus?4:3,reps,rest:comp?(mus?120:60):(mus?75:45)});
+    const w=/bb|db|kb|cable|mach/.test(x[3]),low=['squat','hinge','lunge','glutes','calves'].includes(pat);
+    const inc=x[3].includes('bb')?(low?5:2.5):x[3].includes('kb')?4:x[3].includes('db')?2:(low?5:2.5);
+    list.push({id:x[0],t:'s',name:x[1],pat,sets:comp&&mus?4:3,reps,rest:comp?(mus?120:60):(mus?75:45),w,inc,unit:x[0]==='plank'?'sec':'reps'});
   }
   /* cardio */
   let amt=p.cardio==='auto'?(fem||!mus?'more':'min'):p.cardio;
@@ -428,11 +444,11 @@ const resting=()=>!!D.session.fin;
 const restEnd=()=>D.session.fin+D.restH*H;
 
 function roll(){
-  if(D.session.fin&&Date.now()>=restEnd()){D.hist.unshift({start:D.session.start,fin:D.session.fin,n:count()[0],of:PROG().length,kind:D.session.program.kind});D.hist=D.hist.slice(0,30);D.session=newSession();ensureProgram();save()}
+  if(D.session.fin&&Date.now()>=restEnd()){archive();D.hist.unshift({start:D.session.start,fin:D.session.fin,n:count()[0],of:PROG().length,kind:D.session.program.kind});D.hist=D.hist.slice(0,30);D.session=newSession();ensureProgram();save()}
 }
 function checkFinish(){
   const [d,n]=count();
-  if(d>=n&&!D.session.fin){D.session.fin=Date.now();beep(660,.6);stopRest()}
+  if(d>=n&&!D.session.fin){D.session.fin=Date.now();LOG('session_done',{kind:D.session.program.kind,mins:Math.round((D.session.fin-D.session.start)/6e4)});beep(660,.6);stopRest()}
   else if(d<n)D.session.fin=null;
   save();
 }
@@ -502,8 +518,9 @@ const lockHtml=()=>resting()?`<div class="lock"><span>Workout complete. Rest and
 function renderStrength(){
   const [d,n]=count('s');$('sCnt').textContent=d+' / '+n;$('sLock').innerHTML=lockHtml();$('sTitle').textContent=D.session.program.kind;
   $('sList').innerHTML=PROG().filter(e=>e.t==='s').map(e=>{const c=D.session.checks[e.id]||[];
-    return `<div class="card"><div class="ex ${isDone(e)?'done':''}"><div class="nm"><b>${esc(e.name)}</b><small>${e.sets} × ${esc(e.reps)} · rest ${e.rest} s</small></div><small>${doneSets(e)}/${e.sets}</small></div>
-    <div class="sets">${Array.from({length:e.sets},(_,i)=>`<button class="${c[i]?'on':''}" data-ex="${e.id}" data-i="${i}" aria-label="Set ${i+1}">${i+1}</button>`).join('')}</div></div>`}).join('');
+    const sv=D.session.sets[e.id]||[],g=sugg(e);
+    return `<div class="card"><div class="ex ${isDone(e)?'done':''}"><div class="nm"><b>${esc(e.name)}</b><small>${e.sets} × ${esc(e.reps)} · rest ${e.rest} s</small>${g?`<span class="tgt">${g.txt}${g.plus?` <em>${g.plus}</em>`:''}</span>`:`<span class="tgt mute">${e.w?'Log your weight after each set':'Log your '+e.unit+' after each set'}</span>`}</div><small>${doneSets(e)}/${e.sets}</small></div>
+    <div class="sets">${Array.from({length:e.sets},(_,i)=>`<button class="${c[i]?'on':''}" data-ex="${e.id}" data-i="${i}" aria-label="Set ${i+1}">${c[i]&&sv[i]?setTxt(e,sv[i]):i+1}</button>`).join('')}</div></div>`}).join('');
   $('restH').value=D.restH;
 }
 function renderCardio(){
@@ -560,7 +577,7 @@ $('pForm').addEventListener('input',e=>{
   save();renderHeader();renderProfile();
 });
 $('pForm').addEventListener('submit',e=>e.preventDefault());
-$('pForm').addEventListener('change',e=>{if(e.target.id==='pW'){const w=parseFloat(e.target.value);if(!lastW()||lastW().w!==Math.round(w*10)/10)logWeight(w)}if(!resting())rebuild()});
+$('pForm').addEventListener('change',e=>{LOG('profile',{field:PF[e.target.id],value:D.profile[PF[e.target.id]]});if(e.target.id==='pW'){const w=parseFloat(e.target.value);if(!lastW()||lastW().w!==Math.round(w*10)/10)logWeight(w)}if(!resting())rebuild()});
 
 /* Equipment cog */
 let eqT='s';
@@ -572,6 +589,56 @@ $('eqList').addEventListener('change',e=>{const k=e.target.dataset.k;if(!k)retur
 $('eqAll').onclick=()=>{EQ[eqT].forEach(([k])=>D.eq[k]=true);rebuild();renderEq()};
 $('eqX').onclick=()=>{$('eqm').classList.remove('on');show()};
 
+/* Set logging: weight + reps (or reps/seconds only) */
+const fmtKg=k=>String(Math.round(k*10)/10);
+const setTxt=(e,v)=>e.w?`${fmtKg(v.kg)}×${v.reps}`:`${v.reps}${e.unit==='sec'?'s':''}`;
+function updLift(e){
+  const sid=D.session.start,sv=(D.session.sets[e.id]||[]).filter(Boolean),L=(D.lifts[e.id]||[]).filter(x=>x.sid!==sid);
+  if(sv.length){const kg=e.w?Math.max(...sv.map(v=>v.kg||0)):0,top=e.w?sv.filter(v=>v.kg===kg):sv;L.push({sid,t:Date.now(),name:e.name,kg,reps:Math.max(...top.map(v=>v.reps||0)),sets:sv.length})}
+  D.lifts[e.id]=L;
+}
+function sugg(e){
+  const h=(D.lifts[e.id]||[]).filter(x=>x.sid!==D.session.start).sort((a,b)=>a.t-b.t),last=h[h.length-1],prev=h[h.length-2];
+  if(!last)return null;
+  if(e.w){const stuck=prev&&last.kg<=prev.kg;return{kg:stuck?last.kg+e.inc:last.kg,txt:`${fmtKg(last.kg)} kg`,plus:stuck?`+${fmtKg(e.inc)} kg`:''}}
+  const stuck=prev&&last.reps<=prev.reps,u=e.unit==='sec'?'sec':'reps';
+  return{reps:stuck?last.reps+(u==='sec'?10:2):last.reps,txt:`Best ${last.reps} ${u}`,plus:stuck?`+${u==='sec'?10:2} ${u}`:''};
+}
+let SM=null;
+function openSet(id,i){
+  const e=PROG().find(x=>x.id===id),sv=D.session.sets[id]||[],cur=sv[i],prior=sv.slice(0,i).filter(Boolean).pop(),g=sugg(e);
+  SM={e,i};
+  $('smT').textContent=e.name+' · set '+(i+1);
+  $('smS').textContent=`Target ${e.reps}`+(g?` · ${g.txt}${g.plus?' '+g.plus:''}`:'');
+  $('smKgW').style.display=e.w?'':'none';
+  $('smRL').textContent=e.unit==='sec'?'Seconds':'Reps done';
+  $('smKg').value=cur?cur.kg:prior?prior.kg:g&&g.kg!==undefined?g.kg:'';
+  $('smR').value=cur?cur.reps:prior?prior.reps:g&&g.reps!==undefined?g.reps:(parseInt(e.reps)||'');
+  $('smUndo').style.display=cur||(D.session.checks[id]||[])[i]?'':'none';
+  $('setm').classList.add('on');
+  setTimeout(()=>(e.w?$('smKg'):$('smR')).focus(),50);
+}
+function closeSet(){$('setm').classList.remove('on');SM=null}
+$('smSave').onclick=()=>{
+  const {e,i}=SM,reps=Math.round(+$('smR').value),kg=e.w?Math.round(parseFloat(String($('smKg').value).replace(',','.'))*100)/100:0;
+  if(!(reps>0)||(e.w&&!(kg>=0))){(e.w&&!(kg>=0)?$('smKg'):$('smR')).focus();return}
+  const was=(D.session.checks[e.id]||[])[i];
+  (D.session.sets[e.id]=D.session.sets[e.id]||[])[i]={kg,reps,t:Date.now()};
+  (D.session.checks[e.id]=D.session.checks[e.id]||[])[i]=true;
+  LOG(was?'set_edit':'set',{ex:e.id,name:e.name,pat:e.pat,set:i+1,kg:e.w?kg:null,reps,unit:e.unit,target:e.reps});
+  updLift(e);closeSet();checkFinish();if(!was&&!resting())startRest(e.rest);show();
+};
+$('smUndo').onclick=()=>{
+  const {e,i}=SM;if(D.session.sets[e.id])D.session.sets[e.id][i]=null;if(D.session.checks[e.id])D.session.checks[e.id][i]=false;
+  LOG('set_undo',{ex:e.id,set:i+1});updLift(e);closeSet();checkFinish();show();
+};
+$('smX').onclick=closeSet;
+function archive(){
+  const s=D.session;
+  D.sessions.push({start:s.start,fin:s.fin,kind:s.program.kind,profile:{w:D.profile.w,goal:D.profile.goal},
+    items:s.program.list.map(e=>({id:e.id,name:e.name,type:e.t==='s'?'strength':'cardio',target:e.t==='s'?e.sets+'×'+e.reps:null,sets:e.t==='s'?(s.sets[e.id]||[]).filter(Boolean):null,done:isDone(e)}))});
+}
+
 /* Rest window between sets */
 const RB={end:0,dur:1,id:null};
 function startRest(s){RB.dur=s;RB.end=Date.now()+s*1000;$('restBar').classList.add('on');clearInterval(RB.id);RB.id=setInterval(tickRest,250);tickRest()}
@@ -581,17 +648,17 @@ $('rbSkip').onclick=stopRest;
 
 document.body.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.ex&&!resting()){const c=D.session.checks[b.dataset.ex]=D.session.checks[b.dataset.ex]||[];c[b.dataset.i]=!c[b.dataset.i];const ex=PROG().find(x=>x.id===b.dataset.ex);checkFinish();if(c[b.dataset.i]&&!resting())startRest(ex.rest);show()}
-  else if(b.dataset.done&&!resting()){const id=b.dataset.done;D.session.checks[id]=[!(D.session.checks[id]||[])[0]];checkFinish();show()}
+  if(b.dataset.ex&&!resting())openSet(b.dataset.ex,+b.dataset.i);
+  else if(b.dataset.done&&!resting()){const id=b.dataset.done,on=!(D.session.checks[id]||[])[0],e=PROG().find(x=>x.id===id);D.session.checks[id]=[on];LOG(on?'cardio':'cardio_undo',{ex:id,name:e.name,work:e.w,rest:e.r,rounds:e.n,secs:on?e.w*e.n+e.r*(e.n-1):0,manual:true});checkFinish();show()}
   else if(b.dataset.start&&!resting())openTimer(PROG().find(x=>x.id===b.dataset.start));
   else if(b.dataset.eq){eqT=b.dataset.eq;renderEq();$('eqm').classList.add('on')}
   else if(b.dataset.q){const q=JSON.parse(b.dataset.q);addMeal(q[0],q[1],q[2])}
-  else if(b.dataset.del!==undefined){todayMeals().splice(+b.dataset.del,1);save();show()}
+  else if(b.dataset.del!==undefined){const m=todayMeals().splice(+b.dataset.del,1)[0];if(m)LOG('meal_del',{name:m.name,kcal:m.kcal,mealT:m.t});save();show()}
   else if(b.id==='wSave'){if(logWeight(parseFloat($('wIn').value)))show();else $('wIn').focus()}
   else if(b.id==='endRest'){D.session.fin=Date.now()-D.restH*H;roll();show()}
-  else if(b.id==='resetDay'){D.session.checks={};D.session.fin=null;save();show()}
+  else if(b.id==='resetDay'){LOG('session_reset');for(const k in D.lifts)D.lifts[k]=D.lifts[k].filter(x=>x.sid!==D.session.start);D.session.checks={};D.session.sets={};D.session.fin=null;save();show()}
 });
-function addMeal(name,kcal,prot){const k=dayKey(Date.now());(D.meals[k]=D.meals[k]||[]).push({name,kcal:+kcal||0,prot:+prot||0,t:Date.now()});save();show()}
+function addMeal(name,kcal,prot){const k=dayKey(Date.now()),m={name,kcal:+kcal||0,prot:+prot||0,t:Date.now()};(D.meals[k]=D.meals[k]||[]).push(m);LOG('meal',m);save();show()}
 $('mForm').addEventListener('submit',e=>{e.preventDefault();addMeal($('mN').value.trim(),$('mK').value,$('mP').value);e.target.reset()});
 $('restH').onchange=()=>{D.restH=Math.max(1,+$('restH').value||24);save()};
 
@@ -721,7 +788,7 @@ function renderEst(){
     <div class="f3"><div><label for="eK">Kcal</label><input id="eK" type="number" inputmode="numeric" value="${r.kcal}"></div><div><label for="eP">Protein</label><input id="eP" type="number" inputmode="numeric" value="${r.prot}"></div><div><label for="eC">Carbs</label><input id="eC" type="number" inputmode="numeric" value="${r.carbs}"></div><div><label for="eF">Fat</label><input id="eF" type="number" inputmode="numeric" value="${r.fat}"></div></div>
     <div class="row"><button id="eAdd" class="go" style="background:var(--nut)">Add meal</button><button id="eNo">Discard</button></div></div>`;
   $('eAdd').onclick=()=>{
-    const k=dayKey(Date.now());(D.meals[k]=D.meals[k]||[]).push({name:$('eN').value.trim()||r.name,kcal:num($('eK').value),prot:num($('eP').value),carbs:num($('eC').value),fat:num($('eF').value),ai:true,t:Date.now()});
+    const k=dayKey(Date.now()),m={name:$('eN').value.trim()||r.name,kcal:num($('eK').value),prot:num($('eP').value),carbs:num($('eC').value),fat:num($('eF').value),ai:true,aiKcal:r.kcal,items:r.items,t:Date.now()};(D.meals[k]=D.meals[k]||[]).push(m);LOG('meal',m);
     save();clearAi();show();
   };
   $('eNo').onclick=clearAi;
@@ -733,7 +800,7 @@ function clearAi(){aiBlob=null;aiRes=null;$('aiOut').innerHTML='';$('aiDesc').va
 const T={e:null,ph:'work',round:1,left:0,dur:1,run:false,last:0,id:null};
 function tEnter(ph,s){T.ph=ph;T.left=T.dur=s;beep(ph==='work'?880:440,.3)}
 function tNext(){if(T.ph==='work'){if(T.round>=T.e.n)return tDone();if(T.e.r>0)tEnter('rest',T.e.r);else{T.round++;tEnter('work',T.e.w)}}else if(T.ph==='rest'){T.round++;tEnter('work',T.e.w)}}
-function tDone(){tPause();T.ph='done';D.session.checks[T.e.id]=[true];checkFinish();beep(660,.6);tDraw()}
+function tDone(){tPause();T.ph='done';D.session.checks[T.e.id]=[true];LOG('cardio',{ex:T.e.id,name:T.e.name,work:T.e.w,rest:T.e.r,rounds:T.round,secs:Math.round((Date.now()-T.started)/1000)});checkFinish();beep(660,.6);tDraw()}
 function tTick(){const n=Date.now();T.left-=(n-T.last)/1000;T.last=n;if(T.left<=0)tNext();tDraw()}
 function tPlay(){T.run=true;T.last=Date.now();T.id=setInterval(tTick,200);tDraw()}
 function tPause(){T.run=false;clearInterval(T.id);tDraw()}
@@ -746,7 +813,7 @@ function tDraw(){
   $('tRing').style.strokeDashoffset=T.ph==='done'?C:ringOff(T.left/T.dur);
   $('tGo').textContent=T.ph==='done'?'Done':T.run?'Pause':'Resume';
 }
-function openTimer(e){Object.assign(T,{e,round:1});$('tName').textContent=e.name;tEnter('work',e.w);$('tm').classList.add('on');tPlay()}
+function openTimer(e){Object.assign(T,{e,round:1,started:Date.now()});$('tName').textContent=e.name;tEnter('work',e.w);$('tm').classList.add('on');tPlay()}
 function closeTimer(){tPause();$('tm').classList.remove('on');show()}
 $('tGo').onclick=()=>T.ph==='done'?closeTimer():T.run?tPause():tPlay();
 $('tSkip').onclick=()=>{if(T.ph!=='done'){T.last=Date.now();tNext();tDraw()}};
@@ -754,13 +821,13 @@ $('tX').onclick=closeTimer;
 
 /* Backup */
 $('bkCopy').onclick=async()=>{const t=JSON.stringify(D);try{await navigator.clipboard.writeText(t);$('bkMsg').textContent='Copied. Paste it into the other app.'}catch(e){$('bkTxt').value=t;$('bkTxt').select();$('bkMsg').textContent='Copy the text in the box above.'}};
-$('bkLoad').onclick=()=>{try{const d=JSON.parse($('bkTxt').value);if(!d||!d.v||!d.session)throw 0;D=d;if(!D.wlog)D.wlog=[];save();$('bkTxt').value='';$('bkMsg').textContent='Restored.';show()}catch(e){$('bkMsg').textContent='That does not look like a Pulse backup.'}};
+$('bkLoad').onclick=()=>{try{const d=JSON.parse($('bkTxt').value);if(!d||!d.v||!d.session)throw 0;D=d;if(!D.wlog)D.wlog=[];if(!D.log)D.log=[];if(!D.sessions)D.sessions=[];if(!D.lifts)D.lifts={};if(!D.session.sets)D.session.sets={};save();$('bkTxt').value='';$('bkMsg').textContent='Restored.';show()}catch(e){$('bkMsg').textContent='That does not look like a Pulse backup.'}};
 
 /* Installed app: offline cache + updates */
 if(STANDALONE&&'serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 show();
-setInterval(()=>{if(!$('tm').classList.contains('on')&&!$('eqm').classList.contains('on')&&curView()==='home'&&document.activeElement.tagName!=='INPUT')show()},1000);
+setInterval(()=>{if(!$('tm').classList.contains('on')&&!$('eqm').classList.contains('on')&&!$('setm').classList.contains('on')&&curView()==='home'&&document.activeElement.tagName!=='INPUT')show()},1000);
 }
 </script>
 </body>

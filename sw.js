@@ -1,5 +1,5 @@
 // Network first, so new versions arrive as soon as you're online; cache keeps the app working offline.
-const CACHE='pulse-v1';
+const CACHE='pulse-v2';
 const FILES=['./','index.html','manifest.json','icon-192.png','icon-512.png'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)))});
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
