@@ -113,7 +113,7 @@ function cyl(r,len,mat){return new THREE.Mesh(new THREE.CylinderGeometry(r,r,len
 function rod(a,b,r,mat){const m=cyl(r,a.distanceTo(b),mat);m.position.copy(a).add(b).multiplyScalar(.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),b.clone().sub(a).normalize());return m}
 function box(x0,x1,y0,y1,z0,z1,mat){const m=new THREE.Mesh(new THREE.BoxGeometry(Math.abs(x1-x0),Math.abs(y1-y0),Math.abs(z1-z0)),mat);m.position.set((x0+x1)/2,(y0+y1)/2,(z0+z1)/2);return m}
 function buildProps(mo,P,props,J,nofloor){
-  const G=R3.props,{s}=R3,front=!!mo.front;G.clear();
+  const G=R3.props,{s}=R3,front=!!mo.front;G.traverse(o=>{if(o.isMesh)o.geometry.dispose()});G.clear();
   const p3=(x,y)=>to3([x,y],front),Y=y=>p3(0,y).y,Z=x=>p3(x,0).z;
   if(!mo.nofloor&&!nofloor){if(!MAT.fl){const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d'),g=x.createRadialGradient(128,128,10,128,128,128);g.addColorStop(0,'rgba(70,70,84,1)');g.addColorStop(.6,'rgba(52,52,62,.85)');g.addColorStop(1,'rgba(40,40,48,0)');x.fillStyle=g;x.fillRect(0,0,256,256);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;MAT.fl=new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false})}
     const f=new THREE.Mesh(new THREE.CircleGeometry(1.25,48),MAT.fl);f.rotation.x=-Math.PI/2;f.position.set(0,0,J.H.z);f.userData.skip=1;G.add(f)}
@@ -149,7 +149,10 @@ function buildProps(mo,P,props,J,nofloor){
     else if(n==='pedal'){const t=new THREE.Mesh(new THREE.TorusGeometry(12*s,.012,8,32),MAT.eq);t.position.set(0,Y(a[1]),Z(a[0]));t.rotation.y=Math.PI/2;G.add(t);G.add(box(-.03,.03,0,Y(a[1]),Z(a[0])-.02,Z(a[0])+.02,MAT.eq))}
     else if(n==='platform'){const A=J.A;const pl=box(-.25,.25,-.25,.25,0,.03,MAT.eq);pl.position.copy(A).addScaledVector(new THREE.Vector3(0,.3,.95).normalize(),.07);pl.rotation.x=-Math.PI/3.2;G.add(pl)}
     else if(n==='backrest'){const a1=J.H.clone().addScaledVector(J.fwd,-.14).addScaledVector(J.up,-.08),a2=J.S.clone().addScaledVector(J.fwd,-.14).addScaledVector(J.up,.12);const r=rod(a1,a2,.1,MAT.dark);r.scale.set(2.2,1,.6);G.add(r)}
-    else if(n==='rope'){const h=hands,lo=J.H.y>R3.hipC.y+.05;const pts=[h[0],new THREE.Vector3(0,lo?-.05:J.head.y+.35,J.H.z+.1),h[1]||h[0]];const c=new THREE.CatmullRomCurve3([pts[0],new THREE.Vector3(pts[0].x*1.4,(pts[0].y+pts[1].y)/2,pts[1].z+.05),pts[1],new THREE.Vector3(pts[2].x*1.4,(pts[2].y+pts[1].y)/2,pts[1].z+.05),pts[2]]);G.add(new THREE.Mesh(new THREE.TubeGeometry(c,40,.006,6),MAT.band))}
+    else if(n==='rope'){const h=hands,th=J.ropeA!==undefined?J.ropeA:(J.H.y>R3.hipC.y+.05?Math.PI:0);const c=J.H.clone().addScaledVector(J.up,.32),R=.98;
+      const apex=c.clone().add(new THREE.Vector3(0,Math.cos(th)*R,Math.sin(th)*R*.55));if(apex.y<.01)apex.y=.01;
+      const mid=k=>h[k].clone().lerp(apex,.55).add(new THREE.Vector3(h[k].x*.6,0,0));
+      const crv=new THREE.CatmullRomCurve3([h[0],mid(0),apex,mid(1)||mid(0),h[1]||h[0]]);G.add(new THREE.Mesh(new THREE.TubeGeometry(crv,40,.006,6),MAT.band))}
   }
 }
 function _unused(J){
@@ -188,5 +191,67 @@ export async function renderGuide3D(modelUrl,mo,A,Bp,props,sg,gik){
     R3.renderer.setSize(px,px,false);R3.renderer.setClearColor(0x000000,0);
     R3.renderer.render(R3.scene,cam);out.push(R3.renderer.domElement.toDataURL('image/png'));
   }
+  return out;
+}
+
+/* Loop timing: holds at start and finish for lifts, smooth sine for cyclic cardio, keyframes for multi-step moves, circles for pedalling */
+export function timeline(mo,gpose){
+  const ease=x=>x<.5?2*x*x:1-((-2*x+2)**2)/2;
+  const front=!!mo.front,A=mo.A,Bp=mo.B,K=mo.K||null;const T=mo.period||(mo.loop==='sine'?1.0:3.2);
+  return function poseAt(t){
+    if(mo.cycle){const ph=t/T*2*Math.PI,c=mo.cycle.c,rr=mo.cycle.r;const P=Object.assign({},A);P.A=[c[0]+rr*Math.cos(ph),c[1]+rr*Math.sin(ph)];P.A2=[c[0]-rr*Math.cos(ph),c[1]-rr*Math.sin(ph)];return{P}}
+    if(mo.rope){const ph=(t/T)%1,th=ph*2*Math.PI;const e=(1-Math.cos(th))/2;return{P:gpose(A,Bp,e,front),ropeA:th}}
+    if(K){const n=K.length,u=(t/T)%n,i=Math.floor(u),f=u-i,hold=.18,e=f<hold?0:ease((f-hold)/(1-hold));return{P:gpose(K[i],K[(i+1)%n],e,front)}}
+    const u=(t/T)%1;
+    if(mo.loop==='sine')return{P:gpose(A,Bp,(1-Math.cos(u*2*Math.PI))/2,front)};
+    let e;if(u<.12)e=0;else if(u<.45)e=ease((u-.12)/.33);else if(u<.6)e=1;else e=1-ease((u-.6)/.4);
+    return{P:gpose(A,Bp,e,front)};
+  }
+
+}
+/* Live viewer: the model loops through the exercise; drag to orbit, pinch to zoom. */
+export async function startViewer(host,modelUrl,mo,props,gik,gpose,opts={}){
+  await setup(modelUrl);
+  const front=!!mo.front,A=mo.A,Bp=mo.B,K=mo.K||null;
+  const sg={fixed:{},probe:[]};{const a={fixed:{},probe:[]},b={fixed:{},probe:[]};pose(mo,A,a,gik,props);pose(mo,Bp,b,gik,props);for(const x of a.probe){const y=b.probe.find(q=>q.key===x.key);sg.fixed[x.key]=(y&&y.d<x.d)?y.sign:x.sign}}
+  /* frame the whole movement */
+  const box=new THREE.Box3();for(const P of (K||[A,Bp])){const J=pose(mo,P,sg,gik,props);buildProps(mo,P,props,J);for(const p of pts(J))box.expandByPoint(p)}
+  const target=box.getCenter(new THREE.Vector3()),rad=box.getSize(new THREE.Vector3()).length()/2;
+  const cam=new THREE.PerspectiveCamera(30,1,.05,60);
+  let az=(front?20:62)*Math.PI/180,el=12*Math.PI/180,zoom=1;const baseD=rad/Math.sin(15*Math.PI/180)*.78;
+  const r=R3.renderer,cv=r.domElement;host.innerHTML='';host.appendChild(cv);cv.style.cssText='display:block;width:100%;height:100%;touch-action:none';
+  const size=()=>{const w=host.clientWidth||320,h=host.clientHeight||w;r.setPixelRatio(Math.min(2,window.devicePixelRatio||1));r.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()};size();
+  const ro=new ResizeObserver(size);ro.observe(host);
+  const place=()=>{const d=baseD*zoom;cam.position.set(target.x+(front?Math.sin(az):-Math.sin(az))*Math.cos(el)*d,target.y+Math.sin(el)*d,target.z+Math.cos(az)*Math.cos(el)*d);cam.lookAt(target)};
+  const pts2=new Map();let lastD=0;
+  cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);pts2.set(e.pointerId,[e.clientX,e.clientY]);if(pts2.size===2){const [p,q]=[...pts2.values()];lastD=Math.hypot(p[0]-q[0],p[1]-q[1])}};
+  cv.onpointermove=e=>{if(!pts2.has(e.pointerId))return;const o=pts2.get(e.pointerId);
+    if(pts2.size===1){az+=(front?-1:1)*(e.clientX-o[0])*.01;el=Math.max(-.15,Math.min(1.2,el+(e.clientY-o[1])*.008))}
+    pts2.set(e.pointerId,[e.clientX,e.clientY]);
+    if(pts2.size===2){const [p,q]=[...pts2.values()],d=Math.hypot(p[0]-q[0],p[1]-q[1]);if(lastD)zoom=Math.max(.45,Math.min(2.2,zoom*lastD/d));lastD=d}};
+  cv.onpointerup=cv.onpointercancel=e=>{pts2.delete(e.pointerId);lastD=0};
+  cv.onwheel=e=>{e.preventDefault();zoom=Math.max(.45,Math.min(2.2,zoom*(e.deltaY>0?1.1:.9)))};
+  const poseAt=timeline(mo,gpose),T=mo.period||(mo.loop==='sine'?1.0:3.2);
+  let raf=0,run=true,paused=false,t0=performance.now(),tp=0,last=0;
+  const frame=now=>{raf=requestAnimationFrame(frame);if(document.hidden)return;if(now-last<30)return;last=now;
+    if(!paused)tp=(now-t0)/1000;else t0=now-tp*1000;
+    const {P,ropeA}=poseAt(tp);const J=pose(mo,P,sg,gik,props);if(ropeA!==undefined)J.ropeA=ropeA;buildProps(mo,P,props,J);place();r.setClearColor(0x000000,0);r.render(R3.scene,cam)};
+  raf=requestAnimationFrame(frame);
+  return{stop(){cancelAnimationFrame(raf);ro.disconnect();cv.onpointerdown=cv.onpointermove=cv.onpointerup=cv.onpointercancel=cv.onwheel=null},
+    pause(v){paused=v===undefined?!paused:v;return paused},reset(){az=(front?20:62)*Math.PI/180;el=12*Math.PI/180;zoom=1}};
+}
+
+export async function renderSequence(modelUrl,mo,props,gik,gpose,n){
+  await setup(modelUrl);const front=!!mo.front;
+  const sg={fixed:{},probe:[]};{const a={fixed:{},probe:[]},b={fixed:{},probe:[]};pose(mo,mo.A,a,gik,props);pose(mo,mo.B,b,gik,props);for(const x of a.probe){const y=b.probe.find(q=>q.key===x.key);sg.fixed[x.key]=(y&&y.d<x.d)?y.sign:x.sign}}
+  const poseAt=timeline(mo,gpose),T=(mo.period||(mo.loop==='sine'?1.0:3.2))*(mo.K?mo.K.length:1);
+  const yaw=(front?20:62)*Math.PI/180,dir=new THREE.Vector3(front?Math.sin(yaw):-Math.sin(yaw),Math.sin(.17),Math.cos(yaw)).normalize();
+  const cam=new THREE.OrthographicCamera(-1,1,1,-1,.1,60);cam.position.copy(dir).multiplyScalar(20);cam.lookAt(0,0,0);cam.updateMatrixWorld();
+  const frames=[];const box=new THREE.Box3();
+  for(let i=0;i<n;i++){const {P,ropeA}=poseAt(T*i/n);const J=pose(mo,P,sg,gik,props);if(ropeA!==undefined)J.ropeA=ropeA;buildProps(mo,P,props,J);for(const p of pts(J))box.expandByPoint(p.clone().applyMatrix4(cam.matrixWorldInverse));frames.push(P)}
+  const c=box.getCenter(new THREE.Vector3()),z=box.getSize(new THREE.Vector3()),h=Math.max(z.x,z.y)/2+.1;
+  cam.left=c.x-h;cam.right=c.x+h;cam.top=c.y+h;cam.bottom=c.y-h;cam.updateProjectionMatrix();
+  const out=[];R3.renderer.setSize(220,220,false);
+  for(let i=0;i<n;i++){const {P,ropeA}=poseAt(T*i/n);const J=pose(mo,P,sg,gik,props);if(ropeA!==undefined)J.ropeA=ropeA;buildProps(mo,P,props,J);R3.renderer.setClearColor(0x000000,0);R3.renderer.render(R3.scene,cam);out.push(R3.renderer.domElement.toDataURL('image/png'))}
   return out;
 }

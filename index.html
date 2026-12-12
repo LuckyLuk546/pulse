@@ -293,8 +293,10 @@ header>div{max-width:520px;margin:0 auto;display:flex;justify-content:space-betw
 .glg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px;vertical-align:-1px}
 #gSteps{margin:14px 0 0;padding-left:22px;display:grid;gap:8px}
 .gwrap{position:relative}.gload{position:absolute;right:10px;bottom:8px;font-size:12px;color:var(--mute)}
-#g3d{display:none;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:2px;background:var(--card);border-radius:18px;margin-top:12px;padding:8px}
-#g3d.on{display:grid}#g3d figure{margin:0}#g3d img{width:100%;display:block}#g3d figcaption{font-size:12px;font-weight:800;color:var(--mute);letter-spacing:.04em}#g3d span{color:var(--str);font-size:22px;font-weight:800}
+#g3d{display:none;background:var(--card);border-radius:18px;margin-top:12px;overflow:hidden;width:100%}
+.g3host{width:100%;aspect-ratio:1/1}
+.g3bar{display:flex;align-items:center;gap:8px;padding:6px 8px 8px}.g3bar span{flex:1;text-align:center;font-size:12px;color:var(--mute)}.g3bar button{width:40px;min-height:36px;padding:0;font-size:15px}
+#g3d.on{display:block}#g3d figure{margin:0}#g3d img{width:100%;display:block}#g3d figcaption{font-size:12px;font-weight:800;color:var(--mute);letter-spacing:.04em}
 .gcred{display:block;margin-top:14px;font-size:12px;color:var(--mute)}.gcred a{color:var(--mute)}
 </style>
 <div id="guide" class="ov" role="dialog" aria-label="Exercise guide"><div class="box gbox">
@@ -688,7 +690,7 @@ const MO={
  rdl:{grip:0.4,A:{H:[100,84],t:90,A:[100,142],W:[108,88]},B:{H:[92,84],t:18,A:[100,142],W:[126,110]}},
  deadlift:{A:{H:[100,84],t:90,A:[100,142],W:[109,90]},B:{H:[84,100],t:28,A:[100,142],W:[116,122]}},
  slrdl:{grip:0.4,A:{H:[100,84],t:90,A:[100,142],A2:[100,142],W:[102,88]},B:{H:[94,84],t:12,A:[100,142],A2:[38,82],W:[130,112]},pk:{k2:'d'}},
- kbswing:{A:{H:[88,92],t:40,A:[100,142],W:[106,100]},B:{H:[100,84],t:92,A:[100,142],W:[138,52]}},
+ kbswing:{loop:'sine',period:1.7,A:{H:[88,92],t:40,A:[100,142],W:[106,100]},B:{H:[100,84],t:92,A:[100,142],W:[138,52]}},
  bench:{A:{H:[122,115],t:180,A:[150,142],W:[99,76]},B:{H:[122,115],t:180,A:[150,142],W:[100,102]},pk:{k:'u',e:'d'},props:['bench:56,121,134']},
  pushup:{grip:0,A:{H:[112,114],t:165,A:[164,138],W:[77,142]},B:{H:[112,126],t:172,A:[164,140],W:[74,142]},pk:{e:'f'}},
  pike:{grip:0,A:{H:[118,94],t:220,A:[150,142],W:[62,142]},B:{H:[112,96],t:238,A:[150,142],W:[62,142]},pk:{e:'u',k:'u'}},
@@ -713,17 +715,17 @@ const MO={
  curl:{A:{H:[100,84],t:90,A:[100,142],W:[109,88]},B:{H:[100,84],t:90,A:[100,142],W:[115,54]},pk:{e:'d'}},
  calf:{grip:0.3,A:{H:[100,84],t:90,A:[100,142],W:[100,86],fa:0},B:{H:[100,78],t:90,A:[100,136],W:[100,80],fa:-45}},
  hanglr:{A:{H:[100,88],t:90,A:[100,145.9],W:[100,13],fa:-80},B:{H:[100,88],t:90,A:[157.9,88],W:[100,13],fa:0},pk:{k:'f'},nofloor:1,props:['pbar:70,12,130']},
- plank:{grip:0,A:{H:[112,121],t:171,A:[164,140],W:[57,141]},B:{H:[112,120],t:171,A:[164,140],W:[57,141]},pk:{e:'d'}},
+ plank:{grip:0,period:3,A:{H:[112,133],t:171,A:[164,142],W:[60,141]},B:{H:[112,132],t:171,A:[164,142],W:[60,141]},pk:{e:'d'}},
  deadbug:{grip:0,A:{H:[110,134],t:180,A:[132,108],A2:[132,108],W:[74,96],W2:[74,96]},B:{H:[110,134],t:180,A:[166,126],A2:[132,108],W:[38,130],W2:[74,96]},pk:{k:'u',k2:'u',e:'u',e2:'u'}},
- run:{grip:0.55,A:{H:[100,84],t:82,A:[120,134],A2:[80,122],W:[118,62],W2:[90,74]},B:{H:[100,80],t:82,A:[80,122],A2:[120,134],W:[90,74],W2:[118,62]},pk:{e:'d',e2:'d'}},
- walk:{grip:0.45,A:{H:[100,84],t:88,A:[114,142],A2:[86,142],W:[110,84],W2:[90,84]},B:{H:[100,84],t:88,A:[86,142],A2:[114,142],W:[90,84],W2:[110,84]}},
- bike:{A:{H:[92,92],t:68,A:[124,124],A2:[100,124],W:[134,76]},B:{H:[92,92],t:68,A:[112,136],A2:[112,112],W:[134,76]},pk:{e:'d'},props:['pedal:112,124','handle','seat:82,95,102']},
- row:{A:{H:[86,124],t:60,A:[122,130],W:[126,96]},B:{H:[64,124],t:108,A:[134,130],W:[90,98]},pk:{k:'u',e:'b'},props:['rail:40,132,160']},
- rope:{A:{H:[100,84],t:90,A:[100,142],W:[114,86]},B:{H:[100,74],t:90,A:[100,132],W:[114,76]},props:['rope']},
- bag:{A:{H:[100,86],t:87,A:[112,142],A2:[86,142],W:[114,46],W2:[112,48]},B:{H:[102,86],t:84,A:[112,142],A2:[86,142],W:[139,44],W2:[112,48]},pk:{e:'d',e2:'d',k:'f',k2:'f'},props:['bag']},
- burpee:{grip:0,A:{H:[100,84],t:90,A:[100,142],W:[100,86]},B:{H:[112,114],t:165,A:[164,138],W:[77,142]},pk:{e:'u'}},
- stairs:{grip:0.4,A:{H:[100,84],t:88,A:[100,142],A2:[100,142],W:[100,86]},B:{H:[106,70],t:88,A:[118,124],A2:[96,142],W:[106,72]},props:['step:106,124,150']},
- ellip:{A:{H:[100,84],t:86,A:[116,134],A2:[86,138],W:[124,58],W2:[112,62]},B:{H:[100,84],t:86,A:[86,138],A2:[116,134],W:[112,62],W2:[124,58]},pk:{e:'d',e2:'d'},props:['handle']}
+ run:{loop:'sine',period:.72,grip:0.55,A:{H:[100,84],t:82,A:[120,134],A2:[80,122],W:[118,62],W2:[90,74]},B:{H:[100,80],t:82,A:[80,122],A2:[120,134],W:[90,74],W2:[118,62]},pk:{e:'d',e2:'d'}},
+ walk:{loop:'sine',period:1.1,grip:0.45,A:{H:[100,84],t:88,A:[114,142],A2:[86,142],W:[110,84],W2:[90,84]},B:{H:[100,84],t:88,A:[86,142],A2:[114,142],W:[90,84],W2:[110,84]}},
+ bike:{cycle:{c:[112,124],r:12},period:1.0,A:{H:[92,92],t:68,A:[124,124],A2:[100,124],W:[134,76]},B:{H:[92,92],t:68,A:[112,136],A2:[112,112],W:[134,76]},pk:{e:'d'},props:['pedal:112,124','handle','seat:82,95,102']},
+ row:{period:2.4,A:{H:[86,124],t:60,A:[122,130],W:[126,96]},B:{H:[64,124],t:108,A:[134,130],W:[90,98]},pk:{k:'u',e:'b'},props:['rail:40,132,160']},
+ rope:{rope:1,period:.75,A:{H:[100,84],t:90,A:[100,142],W:[114,86]},B:{H:[100,74],t:90,A:[100,132],W:[114,76]},props:['rope']},
+ bag:{period:1.3,A:{H:[100,86],t:87,A:[112,142],A2:[86,142],W:[114,46],W2:[112,48]},B:{H:[102,86],t:84,A:[112,142],A2:[86,142],W:[139,44],W2:[112,48]},pk:{e:'d',e2:'d',k:'f',k2:'f'},props:['bag']},
+ burpee:{grip:0,period:.9,K:[{H:[100,84],t:90,A:[100,142],W:[100,86]},{H:[96,118],t:40,A:[100,142],W:[124,142]},{H:[88,114],t:15,A:[36,140],W:[123,142],fa:-60},{H:[96,118],t:40,A:[100,142],W:[124,142]},{H:[100,70],t:92,A:[100,128],W:[106,8],fa:-40}],A:{H:[100,84],t:90,A:[100,142],W:[100,86]},B:{H:[88,114],t:15,A:[36,140],W:[123,142],fa:-60},pk:{e:'b'}},
+ stairs:{period:1.8,grip:0.4,A:{H:[100,84],t:88,A:[100,142],A2:[100,142],W:[100,86]},B:{H:[106,70],t:88,A:[118,124],A2:[96,142],W:[106,72]},props:['step:106,124,150']},
+ ellip:{loop:'sine',period:1.2,A:{H:[100,84],t:86,A:[116,134],A2:[86,138],W:[124,58],W2:[112,62]},B:{H:[100,84],t:86,A:[86,138],A2:[116,134],W:[112,62],W2:[124,58]},pk:{e:'d',e2:'d'},props:['handle']}
 };
 /* Exercises: [motion, extra props, main muscles, also works, steps] */
 const EXI={
@@ -919,16 +921,21 @@ function openGuide(id){
   show3D(id,M,allProps);
 
 }
-/* 3D version: renders start/finish with the rigged model; the flat drawing stays as placeholder and fallback */
-const G3C=new Map();let G3N=0;
+/* 3D version: live animated model you can rotate; the flat drawing stays as placeholder and fallback */
+let G3V=null,G3N=0;
 function show3D(id,M,props){
-  const box=document.getElementById('g3d'),svg=document.getElementById('gFig'),n=++G3N,cap=id.startsWith('c-')?['POSITION 1','POSITION 2']:['1 · START','2 · FINISH'];
+  const box=document.getElementById('g3d'),svg=document.getElementById('gFig'),n=++G3N;
+  if(G3V){G3V.stop();G3V=null}
   box.classList.remove('on');svg.style.display='';document.getElementById('gLoad').hidden=false;
-  const put=imgs=>{if(n!==G3N)return;box.innerHTML=`<figure><figcaption>${cap[0]}</figcaption><img src="${imgs[0]}" alt="Start position"></figure><span aria-hidden="true">→</span><figure><figcaption>${cap[1]}</figcaption><img src="${imgs[1]}" alt="Finish position"></figure>`;box.classList.add('on');svg.style.display='none';document.getElementById('gLoad').hidden=true};
-  if(G3C.has(id))return put(G3C.get(id));
-  import('./guide3d.js').then(m=>m.renderGuide3D('body.glb',M,M.A,M.B,props,null,gik)).then(imgs=>{G3C.set(id,imgs);put(imgs)}).catch(()=>{if(n===G3N)document.getElementById('gLoad').hidden=true});
+  box.innerHTML='<div class="g3host"></div><div class="g3bar"><button type="button" id="g3p" aria-label="Pause">❚❚</button><span>Drag to rotate · pinch to zoom</span><button type="button" id="g3r" aria-label="Reset view">⟲</button></div>';
+  box.classList.add('on');box.style.visibility='hidden';box.style.position='absolute';
+  import('./guide3d.js').then(m=>m.startViewer(box.querySelector('.g3host'),'body.glb',M,props,gik,gpose)).then(v=>{
+    if(n!==G3N){v.stop();return}G3V=v;box.style.visibility='';box.style.position='';svg.style.display='none';document.getElementById('gLoad').hidden=true;
+    const pb=document.getElementById('g3p');pb.onclick=()=>{const p=v.pause();pb.textContent=p?'▶':'❚❚';pb.setAttribute('aria-label',p?'Play':'Pause')};
+    document.getElementById('g3r').onclick=()=>v.reset();
+  }).catch(()=>{if(n===G3N){box.classList.remove('on');box.style.visibility='';box.style.position='';document.getElementById('gLoad').hidden=true}});
 }
-function closeGuide(){G3N++;document.getElementById('guide').classList.remove('on')}
+function closeGuide(){G3N++;if(G3V){G3V.stop();G3V=null}document.getElementById('guide').classList.remove('on')}
 
 $('gX').onclick=closeGuide;
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeGuide()});
@@ -1120,6 +1127,28 @@ $('bkLoad').onclick=()=>{try{const d=JSON.parse($('bkTxt').value);if(!d||!d.v||!
 
 /* Installed app: offline cache + updates */
 if(STANDALONE&&'serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+/* Back gesture / back button: dialogs and views use the browser history, so Android's back swipe closes them instead of leaving the app */
+{
+  const MOD={guide:()=>closeGuide(),setm:()=>closeSet(),eqm:()=>{$('eqm').classList.remove('on');show()},tm:()=>closeTimer(),crop:()=>closeCrop()};
+  let fromPop=false,armed=false;
+  const isOn=id=>$(id).classList.contains('on');
+  for(const id in MOD){let was=false;new MutationObserver(()=>{const on=isOn(id);if(on===was)return;was=on;
+    if(on)history.pushState({m:id},'');else if(!fromPop&&history.state&&history.state.m===id)history.back()}).observe($(id),{attributes:true,attributeFilter:['class']})}
+  const toast=t=>{let el=$('toast');if(!el){el=document.createElement('div');el.id='toast';el.style.cssText='position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#2c2c33;color:#fff;padding:10px 16px;border-radius:12px;font-weight:700;z-index:20;font-size:14px';document.body.appendChild(el)}el.textContent=t;el.style.display='block';clearTimeout(el._t);el._t=setTimeout(()=>el.style.display='none',2000)};
+  const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+  if(standalone){history.replaceState({root:1},'');history.pushState({g:1},'')}
+  window.addEventListener('popstate',()=>{
+    const open=Object.keys(MOD).filter(isOn);
+    if(open.length){fromPop=true;MOD[open[open.length-1]]();fromPop=false;return}
+    if(standalone&&history.state&&history.state.root&&curView()==='home'){
+      if(armed){history.back();return}
+      armed=true;toast('Swipe back again to close Pulse');history.pushState({g:1},'');setTimeout(()=>armed=false,2000);
+    }
+  });
+  window.addEventListener('hashchange',()=>{if(curView()!=='home')history.replaceState(Object.assign({},history.state,{v:1}),'')});
+  document.addEventListener('click',e=>{const a=e.target.closest('.top a[href="#home"]');if(!a)return;if(history.state&&history.state.v){e.preventDefault();history.back()}});
+}
 
 show();
 setInterval(()=>{if(!$('tm').classList.contains('on')&&!$('eqm').classList.contains('on')&&!$('setm').classList.contains('on')&&!$('guide').classList.contains('on')&&curView()==='home'&&document.activeElement.tagName!=='INPUT')show()},1000);
