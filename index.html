@@ -288,6 +288,8 @@ header>div{max-width:520px;margin:0 auto;display:flex;justify-content:space-betw
 .gbody{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
 .gbody figure{margin:0;background:var(--card);border-radius:18px;padding:12px 12px 6px;text-align:center}
 .gbody svg{width:100%;max-height:220px}
+.gbody img{display:block;width:100%;max-height:240px;object-fit:contain;margin:0 auto}
+.gdesc{margin:14px 2px 0;font-size:15px;line-height:1.5;color:var(--text,#e8e8ee)}
 .gbody figcaption{font-size:13px;color:var(--mute)}
 .glg{display:grid;gap:6px;margin-top:12px;font-size:15px}
 .glg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px;vertical-align:-1px}
@@ -305,6 +307,7 @@ header>div{max-width:520px;margin:0 auto;display:flex;justify-content:space-betw
   <div id="g3d"></div>
   <div class="gbody" id="gBody"></div>
   <div class="glg" id="gLegend"></div>
+  <p class="gdesc" id="gDesc"></p>
   <ol id="gSteps"></ol>
   <small class="gcred">3D model: <a href="https://sketchfab.com/3d-models/generalized-human-body-ff827a4f988d4ebbb7435e579e72848e">“Generalized Human Body” by tashtego</a>, CC BY-NC 4.0. Posed for Pulse.</small>
 </div></div>
@@ -694,7 +697,7 @@ const MO={
  bench:{A:{H:[122,115],t:180,A:[150,142],W:[99,76]},B:{H:[122,115],t:180,A:[150,142],W:[100,102]},pk:{k:'u',e:'d'},props:['bench:56,121,134']},
  pushup:{grip:0,A:{H:[112,114],t:165,A:[164,138],W:[77,142]},B:{H:[112,126],t:172,A:[164,140],W:[74,142]},pk:{e:'f'}},
  pike:{grip:0,A:{H:[118,94],t:220,A:[150,142],W:[62,142]},B:{H:[112,96],t:238,A:[150,142],W:[62,142]},pk:{e:'u',k:'u'}},
- ohp:{A:{H:[100,84],t:90,A:[100,142],W:[115,52]},B:{H:[100,84],t:90,A:[100,142],W:[101,10]},pk:{e:'d'}},
+ ohp:{A:{H:[104,84],t:102,A:[100,142],W:[108.5,52],hd:22,ln:1},B:{H:[102,84],t:90,A:[100,142],W:[103,9.5],hd:-8,ln:1},K:[{H:[104,84],t:102,A:[100,142],W:[108.5,52],hd:22,ln:1},{H:[104.5,84],t:103,A:[100,142],W:[110,28],hd:38,ln:1},{H:[102,84],t:90,A:[100,142],W:[103,9.5],hd:-8,ln:1},{H:[104.5,84],t:103,A:[100,142],W:[110,28],hd:38,ln:1}],period:.95,pk:{e:'d'}},
  pullup:{A:{H:[100,83],t:95,A:[97,140],W:[100,13],fa:-50},B:{H:[92.5,50],t:105,A:[98,106],W:[100,13],fa:-45},pk:{e:'d',k:'f'},nofloor:1,props:['pbar:70,12,130']},
  latpd:{A:{H:[96,114],t:95,A:[126,142],W:[102,40]},B:{H:[96,114],t:100,A:[126,142],W:[104,74]},pk:{e:'d'},props:['seat:70,120,112']},
  tablerow:{A:{H:[112,139],t:174,A:[164,142],W:[80,102]},B:{H:[112,126],t:162,A:[164,142],W:[80,102]},pk:{e:'f'},props:['table:40,102,100']},
@@ -792,6 +795,70 @@ const EXI={
  stairs:['stairs',[],'quads glutes','calves',['Step up with your whole foot on the step.','Push through the heel and stand tall.','Keep a steady rhythm.']],
  ellip:['ellip',[],'quads glutes','shoulders',['Stand tall, push and pull the handles.','Keep a steady, comfortable pace.']]
 };
+const GDESC={
+bbsq:'The king of leg exercises. Builds your quads and glutes while your whole trunk works to hold the bar steady. Keep your chest up and push your knees out over your toes.',
+legpress:'Loads your quads and glutes heavily without stressing your back. Control the way down and never let your lower back lift off the pad.',
+goblet:'A beginner-friendly squat. The weight in front keeps your chest up and teaches a deep, upright squat for quads and glutes.',
+bwsq:'Builds strength and control in your quads and glutes with no equipment. Go as deep as you can while keeping your heels down.',
+dead:'Trains the whole back of your body: hamstrings, glutes and back, plus grip. Keep the bar close to your legs and your back flat the whole way.',
+dbrdl:'A hip hinge that stretches and strengthens your hamstrings and glutes. Push your hips back, keep your back flat and feel the pull behind your thighs.',
+kbswing:'An explosive hip hinge for glutes and hamstrings that also gets your heart rate up. The power comes from your hips, not your arms.',
+slrdl:'Builds hamstrings and glutes one leg at a time and improves your balance. Move slowly and keep your hips level.',
+bbbench:'The classic upper-body press for chest, front shoulders and triceps. Keep your shoulder blades pulled together and feet planted.',
+dbbench:'Works your chest through a longer range than a barbell, and each side has to pull its own weight. Lower slowly to a deep stretch.',
+pubar:'A push-up with deeper range thanks to the handles. Builds chest and triceps while your core holds your body straight.',
+pushup:'A bodyweight press for chest, shoulders and triceps. Keep your body in a straight plank from head to heels.',
+ohp:'Builds strong shoulders and triceps while your core keeps you stable. Tilt your head back so the bar travels in a straight line, then push your head forward under the bar at the top.',
+dbohp:'Builds shoulders and triceps, with each arm working on its own. Press straight up without arching your lower back.',
+kbpress:'A one-arm overhead press for shoulders and triceps. Your core works hard to keep you from leaning to the side.',
+pike:'A bodyweight overhead press for your shoulders. The higher your hips, the more it works your shoulders.',
+pullup:'One of the best exercises for a wide back. Builds lats, upper back and biceps. Start each rep by pulling your shoulders down.',
+latpd:'Trains the same muscles as a pull-up, but you choose the weight. Pull with your elbows and keep your chest up.',
+bandpd:'A simple way to train your lats at home. Think about driving your elbows down into your back pockets.',
+tablerow:'A bodyweight row for upper back, lats and biceps. The more horizontal your body, the harder it gets.',
+dbrow:'Builds a thick back and strong lats one side at a time. Pull your elbow back toward your hip, not straight up.',
+bbrow:'A heavy row for upper back and lats. Your lower back works hard to hold the bent-over position.',
+cablerow:'A steady pull for upper back and lats. Squeeze your shoulder blades together at the end of each rep.',
+kbrow:'A one-arm row for lats and upper back. Keep your back flat and your hips square.',
+bandrow:'An easy rowing pull for upper back and posture. Keep your elbows close and your shoulders down.',
+towelrow:'A bodyweight row using a door frame. Builds upper back and biceps, and your grip works too.',
+bss:'A tough single-leg squat for quads and glutes. Most of your weight stays on the front leg.',
+dblunge:'Builds quads and glutes one leg at a time and challenges your balance. Take a long enough step so your front knee stays over your foot.',
+revlunge:'Easier on the knees than a forward lunge. Builds quads and glutes and balance.',
+hipthrust:'The best exercise for building your glutes. Push through your heels and finish with your hips fully extended.',
+dbthrust:'A hip thrust with a dumbbell. Targets your glutes, squeeze hard at the top.',
+kbthrust:'A floor-based hip lift with a kettlebell to target your glutes.',
+bridge:'A single-leg glute bridge that targets your glutes and hamstrings. Keep your hips level as you lift.',
+latraise:'Isolates the side of your shoulders for a wider look. Lead with your elbows and use light weights.',
+cablelat:'A lateral raise where the cable keeps tension on your shoulder the whole way up.',
+bandlat:'A lateral raise with a band for wider shoulders. Raise to shoulder height, no higher.',
+dips:'A heavy bodyweight press for triceps and chest. Leaning forward works more chest, staying upright works more triceps.',
+pushdown:'Isolates your triceps. Keep your elbows pinned to your sides so only your forearms move.',
+dbext:'Stretches and strengthens the long part of your triceps. Keep your elbows pointing up.',
+benchdip:'A simple triceps exercise with just a bench. Keep your back close to the bench.',
+diamond:'A close-hand push-up that shifts the work to your triceps. Keep your elbows tight to your body.',
+bbcurl:'The classic biceps builder. Keep your elbows still and avoid swinging the weight.',
+dbcurl:'Builds your biceps one arm at a time. Turn your palms up as you curl.',
+chin:'A pull-up with palms facing you that hits your biceps hard as well as your lats.',
+bandcurl:'A biceps curl with a band. The resistance gets harder at the top.',
+calf:'Builds your calves through a full range of motion. Pause at the top and get a full stretch at the bottom.',
+hang:'A hard core exercise for your lower abs. Lift with your abs, not momentum.',
+plank:'Builds core stability. Hold a straight line from head to heels without letting your hips sag.',
+deadbug:'Trains your abs to keep your lower back stable while your arms and legs move.',
+bag:'Cardio that also works shoulders and core. Power comes from turning your hips, not just your arms.',
+rope:'Great cardio that also builds calves and coordination. Keep the jumps small and light.',
+rowint:'Hard intervals on the rower. Works legs, back and lungs all at once. The legs give most of the power.',
+rowst:'Steady rowing that trains your heart and lungs while working legs and back.',
+bikeint:'Hard bike sprints that build fitness fast. Mostly works your quads.',
+bike:'Easy, low-impact cardio that is gentle on your joints. Mostly works your quads.',
+runint:'Fast intervals that improve your fitness quickly. Works your legs and heart.',
+run:'Easy running that builds your base fitness. Stay at a pace where you can talk.',
+tread:'Steady running on a treadmill. Easy pace, short quick steps.',
+burpee:'A full-body exercise that gets your heart rate up fast. Works legs, chest and shoulders.',
+walk:'Easy cardio that burns calories and helps recovery between training days.',
+stairs:'Climbing stairs works your quads and glutes and raises your heart rate.',
+ellip:'Low-impact cardio that works your legs and arms together.'
+};
 const MUS={chest:'Chest',shoulders:'Shoulders',triceps:'Triceps',biceps:'Biceps',forearms:'Forearms',abs:'Abs',obliques:'Obliques',traps:'Traps',lats:'Lats',upperback:'Upper back',lowerback:'Lower back',glutes:'Glutes',quads:'Quads',hamstrings:'Hamstrings',calves:'Calves'};
 
 function gmix(a,b,p){if(a===undefined)return b;if(b===undefined)return a;if(Array.isArray(a))return a.map((v,i)=>v+(b[i]-v)*p);return a+(b-a)*p}
@@ -803,7 +870,7 @@ function gpose(A,B,p,front){
     const ra=root(A),rb=root(B),ro=root(o),va=[a[0]-ra[0],a[1]-ra[1]],vb=[b[0]-rb[0],b[1]-rb[1]];
     const aa=Math.atan2(va[1],va[0]);let ab=Math.atan2(vb[1],vb[0]);if(ab-aa>Math.PI)ab-=2*Math.PI;if(aa-ab>Math.PI)ab+=2*Math.PI;
     const ang=aa+(ab-aa)*p,len=Math.hypot(...va)+(Math.hypot(...vb)-Math.hypot(...va))*p;o[k]=[ro[0]+len*Math.cos(ang),ro[1]+len*Math.sin(ang)]};
-  arc('A',P=>P.H);arc('A2',P=>P.H);arc('W',sh);if(!front)arc('W2',sh);
+  arc('A',P=>P.H);arc('A2',P=>P.H);if(!(A.ln&&B.ln)){arc('W',sh);if(!front)arc('W2',sh)}
   return o;
 }
 function gline(a,b,w,c){return`<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`}
@@ -899,11 +966,13 @@ function openGuide(id){
   const key=id.replace(/^c-/,''),x=EXI[key];if(!x)return;
   const mo=MO[x[0]],[,props,mainS,alsoS,steps,ov]=x,main=mainS.split(' '),also=alsoS?alsoS.split(' '):[];
   const M=ov?{...mo,pk:{...(mo.pk||{}),...(ov.pk||{})},A:{...mo.A,...(ov.A||{})},B:{...mo.B,...(ov.B||{})}}:mo;
+  if(M.K&&ov&&ov.A)M.K=M.K.map(k=>({...k,...ov.A}));
   const allProps=[...(mo.props||[]),...props];
   const item=(typeof PROG==='function'?PROG():[]).find(e=>e.id===id);
   document.getElementById('gTitle').textContent=item?item.name:key;
   document.getElementById('gBody').innerHTML=gbody(main,also);
   document.getElementById('gLegend').innerHTML=`<span><i style="background:#ff3344"></i>Main: ${main.map(m=>MUS[m]).join(', ')}</span>`+(also.length?`<span><i style="background:rgba(255,51,68,.45)"></i>Also: ${also.map(m=>MUS[m]).join(', ')}</span>`:'');
+  document.getElementById('gDesc').textContent=GDESC[key]||'';
   document.getElementById('gSteps').innerHTML=steps.map(s=>`<li>${s}</li>`).join('');
   const sg={fixed:{},probe:[]};{const a={fixed:{},probe:[]},b={fixed:{},probe:[]};gfigure(M,M.A,[],a);gfigure(M,M.B,[],b);for(const x of a.probe){const y=b.probe.find(q=>q.key===x.key);sg.fixed[x.key]=(y&&y.d<x.d)?y.sign:x.sign}}
   const svg=document.getElementById('gFig');
@@ -918,18 +987,18 @@ function openGuide(id){
   svg.insertAdjacentHTML('afterbegin',fl(a.x,a.width)+fl(b.x+dx,b.width));
   svg.insertAdjacentHTML('beforeend',lab(a.x,id.startsWith('c-')?'POSITION 1':'1 · START')+lab(b.x+dx,id.startsWith('c-')?'POSITION 2':'2 · FINISH')+`<path d="M${gf(ax-7)} ${gf(ay)}h12m-4 -4l4 4l-4 4" stroke="#ff5c72" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`);
   svg.setAttribute('viewBox',`${gf(a.x-pad)} ${gf(top)} ${gf(W)} ${gf(bot-top)}`);
-  show3D(id,M,allProps);
+  show3D(id,M,allProps,main,also);
 
 }
 /* 3D version: live animated model you can rotate; the flat drawing stays as placeholder and fallback */
 let G3V=null,G3N=0;
-function show3D(id,M,props){
+function show3D(id,M,props,main,also){
   const box=document.getElementById('g3d'),svg=document.getElementById('gFig'),n=++G3N;
   if(G3V){G3V.stop();G3V=null}
   box.classList.remove('on');svg.style.display='';document.getElementById('gLoad').hidden=false;
   box.innerHTML='<div class="g3host"></div><div class="g3bar"><button type="button" id="g3p" aria-label="Pause">❚❚</button><span>Drag to rotate · pinch to zoom</span><button type="button" id="g3r" aria-label="Reset view">⟲</button></div>';
   box.classList.add('on');box.style.visibility='hidden';box.style.position='absolute';
-  import('./guide3d.js').then(m=>m.startViewer(box.querySelector('.g3host'),'body.glb',M,props,gik,gpose)).then(v=>{
+  import('./guide3d.js').then(m=>m.renderMuscles('body.glb',main||[],also||[]).then(im=>{if(n!==G3N)return;const f=document.querySelectorAll('#gBody figure');im.forEach((u,i)=>{if(f[i])f[i].innerHTML=`<img src="${u}" alt="">`+f[i].querySelector('figcaption').outerHTML})},()=>{}).then(()=>m)).then(m=>m.startViewer(box.querySelector('.g3host'),'body.glb',M,props,gik,gpose)).then(v=>{
     if(n!==G3N){v.stop();return}G3V=v;box.style.visibility='';box.style.position='';svg.style.display='none';document.getElementById('gLoad').hidden=true;
     const pb=document.getElementById('g3p');pb.onclick=()=>{const p=v.pause();pb.textContent=p?'▶':'❚❚';pb.setAttribute('aria-label',p?'Play':'Pause')};
     document.getElementById('g3r').onclick=()=>v.reset();

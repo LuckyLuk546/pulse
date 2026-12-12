@@ -21,7 +21,18 @@ async function setup(modelUrl){
   const rim=new THREE.DirectionalLight(0x9fd8ff,1.4);rim.position.set(3,3,-4);scene.add(rim);
   const gltf=await new GLTFLoader().loadAsync(modelUrl);
   const inner=gltf.scene,pivot=new THREE.Group();pivot.add(inner);scene.add(pivot);
-  inner.traverse(o=>{if(o.isMesh){o.frustumCulled=false;const m=o.material;m.metalnessMap=null;m.metalness=.05;m.roughness=.62;m.needsUpdate=true}});
+  const HU={uMM:{value:null},uHi:{value:new Array(16).fill(0)},uHiOn:{value:0}};
+  try{const mm=await new THREE.TextureLoader().loadAsync(modelUrl.replace(/[^/]*$/,'')+'musclemap.png');mm.flipY=false;mm.colorSpace=THREE.NoColorSpace;mm.magFilter=mm.minFilter=THREE.NearestFilter;mm.generateMipmaps=false;HU.uMM.value=mm}catch(e){}
+  inner.traverse(o=>{if(o.isMesh){o.frustumCulled=false;const m=o.material;m.metalnessMap=null;m.metalness=.05;m.roughness=.62;
+    if(HU.uMM.value){m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,HU);
+      sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D uMM;uniform float uHi[16];uniform float uHiOn;')
+      .replace('#include <map_fragment>',`#include <map_fragment>
+      if(uHiOn>.5){float id=floor(texture2D(uMM,vMapUv).r*255.+.5);float h=0.;for(int i=1;i<16;i++){if(abs(id-float(i))<.5)h=uHi[i];}
+        float g=dot(diffuseColor.rgb,vec3(.3,.59,.11));vec3 grey=vec3(.09+g*.2);
+        if(h>1.5)diffuseColor.rgb=vec3(.32,.035,.045)*(.8+g*.3);
+        else if(h>.5)diffuseColor.rgb=vec3(.9,.012,.03)*(.85+g*.2);
+        else diffuseColor.rgb=grey;}`)}}
+    m.needsUpdate=true}});
   const B={};inner.traverse(o=>{if(o.isBone)B[o.name.replace(/_\d+$/,'')]=o});
   const rest=new Map();inner.traverse(o=>{if(o.isBone)rest.set(o,o.quaternion.clone())});
   inner.updateMatrixWorld(true);
@@ -32,7 +43,7 @@ async function setup(modelUrl){
     ua:wp('DEF-upper_armL').distanceTo(wp('DEF-forearmL')),fa:wp('DEF-forearmL').distanceTo(wp('DEF-handL'))+.075,ankle:wp('DEF-footL').y};
   const s=(L.th+L.sh)/58;
   const props=new THREE.Group();scene.add(props);
-  R3={renderer,scene,pivot,inner,B,rest,hipC,torso0:shC.clone().sub(hipC).normalize(),L,s,props};
+  R3={HU,renderer,scene,pivot,inner,B,rest,hipC,torso0:shC.clone().sub(hipC).normalize(),L,s,props};
   return R3;
 }
 /* 2D design space -> world. Side view: 2D x -> world Z (forward), 2D y (down) -> world Y. Front view: 2D x -> world X. */
@@ -83,6 +94,9 @@ function pose(mo,P,sg,gik,props){
     aim(B['DEF-hand'+side],B['ORG-palm02'+side],dg);
     J[tk]=to3(G,front).setX(front?to3(G,front).x:wp('DEF-hand'+side).x);
   }
+  if(P.hd&&!front){const ax=new THREE.Vector3(1,0,0);for(const n of ['DEF-spine004','DEF-spine005']){const b=B[n];if(!b)continue;
+    b.updateWorldMatrix(true,false);const wq=b.getWorldQuaternion(new THREE.Quaternion());const r=new THREE.Quaternion().setFromAxisAngle(ax,-P.hd*.5*Math.PI/180);
+    const pq=b.parent.getWorldQuaternion(new THREE.Quaternion());b.quaternion.copy(pq.invert().multiply(r.multiply(wq)));b.updateWorldMatrix(false,true)}}
   if(props&&props.includes('narrow'))for(const side of ['R','L']){
     const ua=B['DEF-upper_arm'+side],sh=wp('DEF-upper_arm'+side),hd=wp('DEF-hand'+side),fwd=new THREE.Vector3(0,0,1).applyQuaternion(pivot.quaternion).normalize();
     const v=hd.clone().sub(sh),ang=Math.atan2(-hd.x*.85,v.length())*(side==='R'?-1:1);
@@ -234,7 +248,7 @@ export async function startViewer(host,modelUrl,mo,props,gik,gpose,opts={}){
   const poseAt=timeline(mo,gpose),T=mo.period||(mo.loop==='sine'?1.0:3.2);
   let raf=0,run=true,paused=false,t0=performance.now(),tp=0,last=0;
   const frame=now=>{raf=requestAnimationFrame(frame);if(document.hidden)return;if(now-last<30)return;last=now;
-    if(!paused)tp=(now-t0)/1000;else t0=now-tp*1000;
+    if(!paused)tp=Math.max(0,(now-t0)/1000);else t0=now-tp*1000;
     const {P,ropeA}=poseAt(tp);const J=pose(mo,P,sg,gik,props);if(ropeA!==undefined)J.ropeA=ropeA;buildProps(mo,P,props,J);place();r.setClearColor(0x000000,0);r.render(R3.scene,cam)};
   raf=requestAnimationFrame(frame);
   return{stop(){cancelAnimationFrame(raf);ro.disconnect();cv.onpointerdown=cv.onpointermove=cv.onpointerup=cv.onpointercancel=cv.onwheel=null},
@@ -253,5 +267,23 @@ export async function renderSequence(modelUrl,mo,props,gik,gpose,n){
   cam.left=c.x-h;cam.right=c.x+h;cam.top=c.y+h;cam.bottom=c.y-h;cam.updateProjectionMatrix();
   const out=[];R3.renderer.setSize(220,220,false);
   for(let i=0;i<n;i++){const {P,ropeA}=poseAt(T*i/n);const J=pose(mo,P,sg,gik,props);if(ropeA!==undefined)J.ropeA=ropeA;buildProps(mo,P,props,J);R3.renderer.setClearColor(0x000000,0);R3.renderer.render(R3.scene,cam);out.push(R3.renderer.domElement.toDataURL('image/png'))}
+  return out;
+}
+
+/* Muscle map: the same model in its rest pose, front and back, with the trained muscle groups painted red. */
+const MID={chest:[1],shoulders:[2],triceps:[3],biceps:[4],forearms:[5],abs:[6],obliques:[7],traps:[8],lats:[9],upperback:[9,8],lowerback:[11],glutes:[12],quads:[13],hamstrings:[14],calves:[15]};
+export async function renderMuscles(modelUrl,main,also){
+  await setup(modelUrl);const {HU,renderer:r,pivot,inner,rest,props,scene,B}=R3;if(!HU.uMM.value)throw new Error('no map');
+  const saved=new Map();for(const [b] of rest){saved.set(b,b.quaternion.clone());b.quaternion.copy(rest.get(b))}
+  const pq=pivot.quaternion.clone(),pp=pivot.position.clone();pivot.quaternion.identity();pivot.position.set(0,0,0);props.visible=false;
+  const hi=new Array(16).fill(0);for(const m of also)for(const i of MID[m]||[])hi[i]=2;for(const m of main)for(const i of MID[m]||[])hi[i]=1;
+  HU.uHi.value=hi;HU.uHiOn.value=1;
+  const cl=new THREE.DirectionalLight(0xffffff,1.6);scene.add(cl);
+  const W=260,H=440;r.setPixelRatio(1);r.setSize(W,H,false);
+  const cam=new THREE.OrthographicCamera(-.6,.6,.6*H/W,-.6*H/W,.1,30);
+  inner.updateMatrixWorld(true);const out=[];
+  for(const yaw of [0,Math.PI]){cam.position.set(Math.sin(yaw)*8,.99,Math.cos(yaw)*8);cam.lookAt(0,.99,0);cl.position.copy(cam.position).add(new THREE.Vector3(-2,3,0));
+    r.setClearColor(0x000000,0);r.render(scene,cam);out.push(r.domElement.toDataURL('image/png'))}
+  scene.remove(cl);HU.uHiOn.value=0;props.visible=true;pivot.quaternion.copy(pq);pivot.position.copy(pp);for(const [b,q] of saved)b.quaternion.copy(q);
   return out;
 }
