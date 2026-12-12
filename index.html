@@ -23,8 +23,22 @@ button{min-height:44px;border:0;border-radius:14px;cursor:pointer;font-weight:80
 input,select{width:100%;font-size:16px;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--bg);min-height:44px}
 small,.mute{color:var(--mute)}
 .view{display:none}.view.on{display:block}
+/* page slide when moving between screens (forward = from the right, back = from the left) */
+header{view-transition-name:hdr}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.34s;animation-timing-function:cubic-bezier(.2,.8,.2,1);animation-fill-mode:both}
+html[data-nav=fwd]::view-transition-old(root){animation-name:vtOutL}html[data-nav=fwd]::view-transition-new(root){animation-name:vtInR}
+html[data-nav=back]::view-transition-old(root){animation-name:vtOutR}html[data-nav=back]::view-transition-new(root){animation-name:vtInL}
+@keyframes vtInR{from{transform:translateX(48px);opacity:0}}@keyframes vtOutL{to{transform:translateX(-48px);opacity:0}}
+@keyframes vtInL{from{transform:translateX(-48px);opacity:0}}@keyframes vtOutR{to{transform:translateX(48px);opacity:0}}
+.view.enter .card,.view.enter .sec{animation:cardIn .45s cubic-bezier(.2,.8,.2,1) both}
+.view.enter>*:nth-child(2){animation-delay:.04s}.view.enter>*:nth-child(3){animation-delay:.08s}.view.enter>*:nth-child(4){animation-delay:.12s}.view.enter>*:nth-child(5){animation-delay:.16s}.view.enter>*:nth-child(n+6){animation-delay:.2s}
+.view.enter #cards>*:nth-child(2){animation-delay:.1s}.view.enter #cards>*:nth-child(3){animation-delay:.16s}.view.enter #cards>*:nth-child(n+4){animation-delay:.22s}
+@keyframes cardIn{from{opacity:0;transform:translateY(14px)}}
+button,a,.kring,label.snap{transition:transform .14s ease,background-color .2s,opacity .2s}
+button:active,a:active,.kring:active,label.snap:active{transform:scale(.96)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after,::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important;transition:none!important}}
 .card{background:var(--card);border-radius:18px;padding:18px;margin-top:12px}
-.ring{width:100%;height:100%;transform:rotate(-90deg)}.ring circle{fill:none}.ring .bg{stroke:var(--line)}.ring .fg{stroke-linecap:round;transition:stroke-dashoffset .5s}
+.ring{width:100%;height:100%;transform:rotate(-90deg)}.ring circle{fill:none}.ring .bg{stroke:var(--line)}.ring .fg{stroke-linecap:round;transition:stroke-dashoffset .9s cubic-bezier(.2,.8,.2,1)}
 svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 h1,h2{margin:0;line-height:1.1}
 .sec{font-size:20px;font-weight:700;margin:26px 0 4px}
@@ -267,8 +281,12 @@ header>div{max-width:520px;margin:0 auto;display:flex;justify-content:space-betw
 <div id="restBar"><div><b>REST WINDOW</b><span id="rbT"></span><button id="rbSkip">Skip</button></div><div id="rbFill"></div></div>
 
 <style>
-.ov{position:fixed;inset:0;background:rgba(13,13,16,.97);display:none;place-content:center;padding:20px;z-index:9;overflow-y:auto}
-.ov.on{display:grid}
+.ov{position:fixed;inset:0;background:rgba(13,13,16,.97);display:none;place-content:center;padding:20px;z-index:9;overflow-y:auto;opacity:0;transition:opacity .24s ease,display .24s allow-discrete,overlay .24s allow-discrete}
+.ov.on{display:grid;opacity:1}
+@starting-style{.ov.on{opacity:0}}
+.ov>.box,.ov>.gbox{transform:translateY(18px) scale(.97);transition:transform .3s cubic-bezier(.2,.8,.2,1)}
+.ov.on>.box,.ov.on>.gbox{transform:none}
+@starting-style{.ov.on>.box,.ov.on>.gbox{transform:translateY(18px) scale(.97)}}
 #tm .box{width:min(340px,90vw);text-align:center}
 #tm .rw{position:relative;width:100%;aspect-ratio:1}
 #tm .mid{position:absolute;inset:0;display:grid;place-content:center}
@@ -663,7 +681,13 @@ function show(){
   if(v!=='strength')stopRest();
   ({home:renderHome,strength:renderStrength,cardio:renderCardio,nutrition:renderNutrition,profile:renderProfile})[v]();
 }
-window.addEventListener('hashchange',()=>{show();scrollTo(0,0)});
+let lastV=curView();
+function animRings(){const v=$('v-'+curView());if(!v)return;v.querySelectorAll('circle.fg').forEach(c=>{const t=c.style.strokeDashoffset||c.getAttribute('stroke-dashoffset');if(!t)return;c.style.transition='none';c.style.strokeDashoffset=c.getAttribute('stroke-dasharray')||'326.7';c.getBoundingClientRect();c.style.transition='';requestAnimationFrame(()=>c.style.strokeDashoffset=t)});
+  v.classList.add('enter');clearTimeout(v._en);v._en=setTimeout(()=>v.classList.remove('enter'),700)}
+window.addEventListener('hashchange',()=>{const nv=curView();if(nv===lastV){show();return}
+  document.documentElement.dataset.nav=nv==='home'||(lastV!=='home'&&VIEWS.indexOf(nv)<VIEWS.indexOf(lastV))?'back':'fwd';lastV=nv;
+  const run=()=>{show();scrollTo(0,0);animRings()};
+  if(document.startViewTransition&&!matchMedia('(prefers-reduced-motion: reduce)').matches)document.startViewTransition(run);else run()});
 
 /* Rebuild today's program after profile/equipment changes, keeping ticks on exercises that stay */
 function rebuild(){if(!resting()){ensureProgram(true);const ids=new Set(PROG().map(e=>e.id));for(const k in D.session.checks)if(!ids.has(k))delete D.session.checks[k];checkFinish()}save()}
