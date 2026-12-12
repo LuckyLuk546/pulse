@@ -44,7 +44,7 @@ header>div{max-width:520px;margin:0 auto;display:flex;justify-content:space-betw
 
 <main>
 <style>
-.hero{position:relative;width:min(240px,70vw);aspect-ratio:1;margin:24px auto 4px}
+.hero{position:relative;width:min(240px,70vw);aspect-ratio:1;margin:28px auto 4px}
 .hero .mid{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:0 26px}
 #hLabel{font-weight:800;font-size:13px;letter-spacing:.04em}
 #hBig{font-size:44px;font-weight:800;line-height:1.1}
@@ -68,14 +68,14 @@ header>div{max-width:520px;margin:0 auto;display:flex;justify-content:space-betw
 #hist li{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
 </style>
 <section class="view" id="v-home">
+  <div id="setup"></div>
+  <div class="sec">Fitness</div>
+  <div id="cards"></div>
   <div class="hero">
     <svg class="ring" viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="52" stroke-width="9"/><circle class="fg" id="hRing" cx="60" cy="60" r="52" stroke-width="9" stroke-dasharray="326.7" stroke-dashoffset="326.7"/></svg>
     <div class="mid"><div id="hLabel"></div><div id="hBig"></div><div id="hSub"></div></div>
   </div>
-  <div id="setup"></div>
-  <div class="sec">Fitness</div>
-  <div id="cards"></div>
-  <div class="sec">Body &amp; Nutrition</div>
+  <div class="sec">Body</div>
   <div id="body"></div>
   <div id="homeBtns"></div>
   <div class="card"><b>Recent sessions</b><ul id="hist"></ul><small id="histEmpty">No completed sessions yet.</small></div>
@@ -467,7 +467,7 @@ function card(href,t,title,col,iconKey){
   else if(!list.some(e=>doneSets(e)))pill=t==='s'?`${esc(D.session.program.kind)} · ${n} exercises. Tap to start.`:`${n===1?'One short block':n+' blocks'} today. Tap to start.`;
   else pill=`Up next: ${esc(next.name)}`+(next.t==='s'?` <small>(${doneSets(next)}/${next.sets} sets)</small>`:'');
   const hot=!resting()&&d<n&&(t==='s'||count('s')[0]>=count('s')[1]);
-  return `<a class="fc ${hot?'hot':''}" href="${href}" style="--c:${col}"><div class="ft"><div><span class="ttl">${title}</span><span class="lv">${d} / ${n} ${t==='s'?'exercises':'blocks'}</span></div><div class="cr">${miniSvg(n?d/n:0,col)}${ICON[iconKey]}</div></div><div class="pill"><span>${pill}</span>${ICON[icon]}</div></a>`;
+  return `<a class="fc ${hot?'hot':''}" href="${href}" style="--c:${col}"><div class="ft"><div><span class="ttl">${title}</span><span class="lv">${d} / ${n} ${t==='s'?'exercises':n===1?'block':'blocks'}</span></div><div class="cr">${miniSvg(n?d/n:0,col)}${ICON[iconKey]}</div></div><div class="pill"><span>${pill}</span>${ICON[icon]}</div></a>`;
 }
 
 function renderHeader(){
@@ -500,15 +500,14 @@ function renderHome(){
     $('homeBtns').innerHTML=d?'<button id="resetDay">Reset session</button>':'';
   }
   $('setup').innerHTML=D.profile.set?'':`<a class="bc hot" href="#profile"><b>Set up your profile</b><span class="mute">Add your sex, height, weight and goal to get your own calories and program.</span></a>`;
-  $('cards').innerHTML=card('#strength','s','Strength','var(--str)','s')+card('#cardio','c','Cardio','var(--car)','c');
   const r=calc(),m=todayMeals(),kc=sum(m,'kcal'),pr=sum(m,'prot'),mus=D.profile.goal==='muscle';
   const phase=mus?['Lean bulk','Calorie surplus','You will gain about 0.5 kg a week']:['Cut','Calorie deficit','You will lose fat'];
+  $('cards').innerHTML=card('#strength','s','Strength','var(--str)','s')+card('#cardio','c','Cardio','var(--car)','c')+`<a class="fc" href="#nutrition" style="--c:var(--nut)"><div class="ft"><div><span class="ttl">Nutrition</span><span class="lv">${fmt(kc)} / ${fmt(r.kcal)} kcal</span><small>Protein ${pr} / ${r.prot} g</small></div><div class="cr">${miniSvg(kc/r.kcal,'var(--nut)')}${ICON.n}</div></div></a>`;
   const tr=trend(),lw=lastW();
   const wCard=wDue()?`<div class="bc hot"><b>${lw?'Time for your weekly weigh-in':'Log your first weigh-in'}</b><span class="mute">Weigh yourself in the morning, before breakfast, on the same day each week.</span>
      <div style="display:flex;gap:8px;margin-top:10px"><input id="wIn" type="number" step="0.1" inputmode="decimal" placeholder="kg" aria-label="Weight in kg" value="${D.profile.w}"><button id="wSave" class="go" style="background:var(--nut);flex:none">Save</button></div></div>`
     :`<div class="bc"><b>Last weigh-in: ${lw.w} kg</b><span class="mute">${ago(lw.t)} · next on ${new Date(lw.t+7*DAY).toLocaleDateString('en-GB',{weekday:'long'})}${tr?` · ${tr.rate>=0?'+':''}${tr.rate.toFixed(2)} kg/week`:''}</span>${tr?`<span style="display:block;margin-top:4px">${tr.tip}</span>`:''}</div>`;
-  $('body').innerHTML=wCard+`<a class="fc" href="#nutrition" style="--c:var(--nut)"><div class="ft"><div><span class="ttl">Nutrition</span><span class="lv">${fmt(kc)} / ${fmt(r.kcal)} kcal</span><small>Protein ${pr} / ${r.prot} g</small></div><div class="cr">${miniSvg(kc/r.kcal,'var(--nut)')}${ICON.n}</div></div></a>
-   <a class="bc" href="#profile"><b>${phase[0]}</b><span class="mute">${D.profile.w} kg now · target ${D.profile.tw} kg${r.days?` · ${wd(r.days)} to go`:''}</span></a>
+  $('body').innerHTML=wCard+`<a class="bc" href="#profile"><b>${phase[0]}</b><span class="mute">${D.profile.w} kg now · target ${D.profile.tw} kg${r.days?` · ${wd(r.days)} to go`:''}</span></a>
    <div class="bc"><b>${phase[1]} ${r.adj>0?'+':'−'}${fmt(Math.abs(r.adj))} kcal/day</b><span class="mute">${phase[2]}</span></div>`;
   $('hist').innerHTML=D.hist.slice(0,3).map(h=>`<li><span>${new Date(h.fin).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})}${h.kind?' · '+esc(h.kind):''}</span><span class="mute">${h.n}/${h.of} · ${Math.round((h.fin-h.start)/6e4)} min</span></li>`).join('');
   $('histEmpty').style.display=D.hist.length?'none':'block';
