@@ -697,7 +697,7 @@ const MO={
  bench:{A:{H:[122,115],t:180,A:[150,142],W:[99,76]},B:{H:[122,115],t:180,A:[150,142],W:[100,102]},pk:{k:'u',e:'d'},props:['bench:56,121,134']},
  pushup:{grip:0,A:{H:[112,114],t:165,A:[164,138],W:[77,142]},B:{H:[112,126],t:172,A:[164,140],W:[74,142]},pk:{e:'f'}},
  pike:{grip:0,A:{H:[118,94],t:220,A:[150,142],W:[62,142]},B:{H:[112,96],t:238,A:[150,142],W:[62,142]},pk:{e:'u',k:'u'}},
- ohp:{A:{H:[104,84],t:102,A:[100,142],W:[108.5,52],hd:22,ln:1},B:{H:[102,84],t:90,A:[100,142],W:[103,9.5],hd:-8,ln:1},K:[{H:[104,84],t:102,A:[100,142],W:[108.5,52],hd:22,ln:1},{H:[104.5,84],t:103,A:[100,142],W:[110,28],hd:38,ln:1},{H:[102,84],t:90,A:[100,142],W:[103,9.5],hd:-8,ln:1},{H:[104.5,84],t:103,A:[100,142],W:[110,28],hd:38,ln:1}],period:.95,pk:{e:'d'}},
+ ohp:{A:{H:[104,84],t:102,A:[100,142],W:[108.5,52],hd:22,ln:1},B:{H:[102,84],t:90,A:[100,142],W:[103,9.5],hd:-8,ln:1},K:[{H:[104,84],t:102,A:[100,142],W:[108.5,52],hd:22,ln:1},{H:[104.5,84],t:103,A:[100,142],W:[110,28],hd:38,ln:1},{H:[102,84],t:90,A:[100,142],W:[103,9.5],hd:-8,ln:1},{H:[104.5,84],t:103,A:[100,142],W:[110,28],hd:38,ln:1}],period:1.7,Kg:[[0,1,2],[2,3,0]],pk:{e:'d'}},
  pullup:{A:{H:[100,83],t:95,A:[97,140],W:[100,13],fa:-50},B:{H:[92.5,50],t:105,A:[98,106],W:[100,13],fa:-45},pk:{e:'d',k:'f'},nofloor:1,props:['pbar:70,12,130']},
  latpd:{A:{H:[96,114],t:95,A:[126,142],W:[102,40]},B:{H:[96,114],t:100,A:[126,142],W:[104,74]},pk:{e:'d'},props:['seat:70,120,112']},
  tablerow:{A:{H:[112,139],t:174,A:[164,142],W:[80,102]},B:{H:[112,126],t:162,A:[164,142],W:[80,102]},pk:{e:'f'},props:['table:40,102,100']},
@@ -773,9 +773,9 @@ const EXI={
  dbext:['dbext',['db1@W'],'triceps','shoulders',['Hold one dumbbell overhead with both hands.','Lower it behind your head, elbows pointing up.','Extend your arms back up.']],
  benchdip:['benchdip',[],'triceps','chest shoulders',['Hands on the bench behind you, legs forward.','Bend your elbows and lower your hips toward the floor.','Press back up.']],
  diamond:['pushup',['narrow'],'triceps chest','shoulders',['Hands together under your chest, forming a diamond.','Lower your chest to your hands, elbows close.','Press back up.']],
- bbcurl:['curl',['bar@W'],'biceps','forearms',['Elbows at your sides.','Curl the bar up to shoulder height.','Lower all the way.']],
+ bbcurl:['curl',['bar@W'],'biceps','forearms',['Elbows at your sides.','Curl the bar up to shoulder height.','Lower all the way.'],{sup:1}],
  dbcurl:['curl',['db@W'],'biceps','forearms',['Elbows at your sides, palms forward.','Curl the dumbbells up to your shoulders.','Lower all the way.']],
- chin:['pullup',[],'biceps lats','upperback forearms',['Hang with palms facing you, shoulder-width grip.','Pull your chin over the bar.','Lower all the way under control.']],
+ chin:['pullup',[],'biceps lats','upperback forearms',['Hang with palms facing you, shoulder-width grip.','Pull your chin over the bar.','Lower all the way under control.'],{sup:1}],
  bandcurl:['curl',['band@W:100,142'],'biceps','forearms',['Stand on the band, ends in your hands.','Curl up to your shoulders, elbows still.','Lower slowly.']],
  calf:['calf',[],'calves','',['Stand on the edge of a step, holding on for balance.','Rise up on your toes as high as you can.','Lower your heels below the step.']],
  hang:['hanglr',[],'abs','obliques forearms',['Hang from the bar.','Raise straight legs to hip height (or knees to chest).','Lower slowly without swinging.']],
@@ -966,6 +966,7 @@ function openGuide(id){
   const key=id.replace(/^c-/,''),x=EXI[key];if(!x)return;
   const mo=MO[x[0]],[,props,mainS,alsoS,steps,ov]=x,main=mainS.split(' '),also=alsoS?alsoS.split(' '):[];
   const M=ov?{...mo,pk:{...(mo.pk||{}),...(ov.pk||{})},A:{...mo.A,...(ov.A||{})},B:{...mo.B,...(ov.B||{})}}:mo;
+  if(ov&&ov.sup)M.sup=1;
   if(M.K&&ov&&ov.A)M.K=M.K.map(k=>({...k,...ov.A}));
   const allProps=[...(mo.props||[]),...props];
   const item=(typeof PROG==='function'?PROG():[]).find(e=>e.id===id);

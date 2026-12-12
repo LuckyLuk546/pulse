@@ -66,13 +66,14 @@ function aim(bone,child,dir){
 const _HX=new THREE.Vector3(-1,0,0);
 /* Elbow hinge: the real bend axis when the elbow is bent; for a straight arm the upper arm rolls outward as it rises,
    so overhead the biceps face forward like a real hang or press. */
-function armHinge(de,dg,side){
+function armHinge(de,dg,side,tu){
   const u=de.clone().normalize(),f=dg.clone().normalize(),c=new THREE.Vector3().crossVectors(u,f),cl=c.length();
-  const e=u.y,th=Math.PI*.5*Math.min(1,Math.max(0,(e-.2)/.7))*(side==='R'?ROLLS:-ROLLS);
-  const d=_HX.clone().applyAxisAngle(u,0);d.addScaledVector(u,-d.dot(u)).normalize().applyAxisAngle(u,th);
-  if(cl<.2)return d;c.normalize();
-  const w=Math.min(1,(cl-.2)/.3);if(d.dot(c)<0&&w<1){return w>.5?c:d}
-  return d.multiplyScalar(1-w).addScaledVector(c,w).normalize();
+  const e=tu?u.dot(tu):u.y,th=Math.PI*.5*Math.min(1,Math.max(0,(e-.2)/.7))*(side==='R'?ROLLS:-ROLLS);
+  const d=_HX.clone();d.addScaledVector(u,-d.dot(u)).normalize().applyAxisAngle(u,th);
+  if(cl<.1)return d;c.normalize();
+  /* turn smoothly from the straight-arm roll to the real bend axis as the elbow bends */
+  const w=Math.min(1,(cl-.1)/.45),sw=w*w*(3-2*w),ang=Math.atan2(new THREE.Vector3().crossVectors(d,c).dot(u),d.dot(c));
+  return d.applyAxisAngle(u,ang*sw);
 }
 let ROLLS=-1;export function setRoll(v){ROLLS=v}
 function aimH(bone,dir,H){
@@ -113,7 +114,7 @@ function pose(mo,P,sg,gik,props){
     if(front){aim(B['DEF-upper_arm'+side],B['DEF-upper_arm'+side+'001'],de);aim(B['DEF-upper_arm'+side+'001'],B['DEF-forearm'+side],de);
       aim(B['DEF-forearm'+side],B['DEF-forearm'+side+'001'],dg);aim(B['DEF-forearm'+side+'001'],B['DEF-hand'+side],dg)}
     else{/* side view: the elbow hinge stays on the body's left-right axis, so the arm never rolls or twists */
-      const h=armHinge(de,dg,side);
+      const h=armHinge(de,dg,side,torso0.clone().applyQuaternion(pivot.quaternion));
       for(const n of ['DEF-upper_arm'+side,'DEF-upper_arm'+side+'001'])aimH(B[n],de,h);for(const n of ['DEF-forearm'+side,'DEF-forearm'+side+'001'])aimH(B[n],dg,h)}
     aim(B['DEF-hand'+side],B['ORG-palm02'+side],dg);
     J[tk]=to3(G,front).setX(front?to3(G,front).x:wp('DEF-hand'+side).x);
@@ -133,8 +134,10 @@ function pose(mo,P,sg,gik,props){
     const h=B['DEF-hand'+side];h.updateWorldMatrix(true,true);const ax=wp('ORG-palm02'+side).sub(wp('DEF-hand'+side)).normalize();
     const k=wp('ORG-palm04'+side).sub(wp('ORG-palm01'+side));k.addScaledVector(ax,-k.dot(ax)).normalize();
     const X=new THREE.Vector3(1,0,0);X.addScaledVector(ax,-X.dot(ax));if(X.lengthSq()>1e-4){X.normalize();if(k.dot(X)<0)X.negate();
-      const ang=Math.atan2(new THREE.Vector3().crossVectors(k,X).dot(ax),k.dot(X));const r=new THREE.Quaternion().setFromAxisAngle(ax,ang);
-      const wq=h.getWorldQuaternion(new THREE.Quaternion());const pq=h.parent.getWorldQuaternion(new THREE.Quaternion());h.quaternion.copy(pq.invert().multiply(r.multiply(wq)));h.updateWorldMatrix(false,true)}}
+      let ang=Math.atan2(new THREE.Vector3().crossVectors(k,X).dot(ax),k.dot(X));
+      if(mo.sup){ang+=Math.PI;if(ang>Math.PI)ang-=2*Math.PI}
+      const tw=B['DEF-forearm'+side+'001'],rot=(b,a)=>{b.updateWorldMatrix(true,false);const r=new THREE.Quaternion().setFromAxisAngle(ax,a);const wq=b.getWorldQuaternion(new THREE.Quaternion());const pq=b.parent.getWorldQuaternion(new THREE.Quaternion());b.quaternion.copy(pq.invert().multiply(r.multiply(wq)));b.updateWorldMatrix(false,true)};
+      if(mo.sup&&tw){rot(tw,ang*.6);rot(h,ang*.4)}else rot(h,ang)}}
   const curl=mo.grip!==undefined?mo.grip:1;
   if(curl>0)for(const side of ['R','L']){
     const ax=wp('ORG-palm04'+side).sub(wp('ORG-palm01'+side)).normalize();if(side==='L')ax.negate();
@@ -248,6 +251,7 @@ export function timeline(mo,gpose){
   return function poseAt(t){
     if(mo.cycle){const ph=t/T*2*Math.PI,c=mo.cycle.c,rr=mo.cycle.r;const P=Object.assign({},A);P.A=[c[0]+rr*Math.cos(ph),c[1]+rr*Math.sin(ph)];P.A2=[c[0]-rr*Math.cos(ph),c[1]-rr*Math.sin(ph)];return{P}}
     if(mo.rope){const ph=(t/T)%1,th=ph*2*Math.PI;const e=(1-Math.cos(th))/2;return{P:gpose(A,Bp,e,front),ropeA:th}}
+    if(K&&mo.Kg){const g=mo.Kg,n=g.length,u=((t/T)%n+n)%n,i=Math.floor(u),f=u-i,hold=.15,e=f<hold?0:ease((f-hold)/(1-hold)),keys=g[i],m=keys.length-1,sv=e*m,j=Math.min(m-1,Math.floor(sv));return{P:gpose(K[keys[j]],K[keys[j+1]],sv-j,front)}}
     if(K){const n=K.length,u=(t/T)%n,i=Math.floor(u),f=u-i,hold=.18,e=f<hold?0:ease((f-hold)/(1-hold));return{P:gpose(K[i],K[(i+1)%n],e,front)}}
     const u=(t/T)%1;
     if(mo.loop==='sine')return{P:gpose(A,Bp,(1-Math.cos(u*2*Math.PI))/2,front)};
@@ -291,7 +295,7 @@ export async function startViewer(host,modelUrl,mo,props,gik,gpose,opts={}){
 export async function renderSequence(modelUrl,mo,props,gik,gpose,n){
   await setup(modelUrl);const front=!!mo.front;
   const sg={fixed:{},probe:[]};{const a={fixed:{},probe:[]},b={fixed:{},probe:[]};pose(mo,mo.A,a,gik,props);pose(mo,mo.B,b,gik,props);for(const x of a.probe){const y=b.probe.find(q=>q.key===x.key);sg.fixed[x.key]=(y&&y.d<x.d)?y.sign:x.sign}}
-  const poseAt=timeline(mo,gpose),T=(mo.period||(mo.loop==='sine'?1.0:3.2))*(mo.K?mo.K.length:1);
+  const poseAt=timeline(mo,gpose),T=(mo.period||(mo.loop==="sine"?1.0:3.2))*(mo.Kg?mo.Kg.length:mo.K?mo.K.length:1);
   const yaw=(front?20:62)*Math.PI/180,dir=new THREE.Vector3(front?Math.sin(yaw):-Math.sin(yaw),Math.sin(.17),Math.cos(yaw)).normalize();
   const cam=new THREE.OrthographicCamera(-1,1,1,-1,.1,60);cam.position.copy(dir).multiplyScalar(20);cam.lookAt(0,0,0);cam.updateMatrixWorld();
   const frames=[];const box=new THREE.Box3();
