@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pulse fitness</title>
-<meta name="claude:search" content="A personal fitness tracker in a dark phone-app style. A profile with a cropped round selfie that can get a sunset poster filter, plus sex, age, height, weight, target weight and goal drives a calorie and macro calculator and an auto-generated training program built from the equipment the user ticks in a settings list. The home screen shows a progress ring for today's training or the rest window countdown, plus cards for strength, cardio and nutrition with set tracking with weights and reps, an animated how-to guide with highlighted muscles for every exercise, progression targets, a full history log, rest timers, an interval timer and weekly weigh-in reminders with a trend check, and a meal log where a photo and short note give an AI calorie estimate.">
+<meta name="claude:search" content="A personal fitness tracker in a dark phone-app style. A profile with a cropped round selfie that can get a sunset poster filter, plus sex, age, height, weight, target weight and goal drives a calorie and macro calculator and an auto-generated training program built from the equipment the user ticks in a settings list. The home screen shows a progress ring for today's training or the rest window countdown, plus cards for strength, cardio and nutrition with set tracking with weights and reps, a 3D start-and-finish how-to guide with highlighted muscles for every exercise, progression targets, a full history log, rest timers, an interval timer and weekly weigh-in reminders with a trend check, and a meal log where a photo and short note give an AI calorie estimate.">
+<script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#000000">
 <link rel="icon" href="icon-192.png">
@@ -283,8 +284,7 @@ header>div{max-width:520px;margin:0 auto;display:flex;justify-content:space-betw
 #guide{place-content:start center}
 #guide .gbox{width:min(480px,94vw);padding:16px 0 28px}
 .gh{display:flex;align-items:center;gap:12px}.gh h2{flex:1;font-size:24px}.gh button{width:44px;padding:0;font-size:24px}
-.gfig{display:block;width:100%;aspect-ratio:4/3;background:var(--card);border-radius:18px;margin-top:12px}
-#guide[data-r] .gfig{aspect-ratio:8/3}
+.gfig{display:block;width:100%;height:auto;background:var(--card);border-radius:18px;margin-top:12px;padding:6px}
 .gbody{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
 .gbody figure{margin:0;background:var(--card);border-radius:18px;padding:12px 12px 6px;text-align:center}
 .gbody svg{width:100%;max-height:220px}
@@ -292,13 +292,19 @@ header>div{max-width:520px;margin:0 auto;display:flex;justify-content:space-betw
 .glg{display:grid;gap:6px;margin-top:12px;font-size:15px}
 .glg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px;vertical-align:-1px}
 #gSteps{margin:14px 0 0;padding-left:22px;display:grid;gap:8px}
+.gwrap{position:relative}.gload{position:absolute;right:10px;bottom:8px;font-size:12px;color:var(--mute)}
+#g3d{display:none;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:2px;background:var(--card);border-radius:18px;margin-top:12px;padding:8px}
+#g3d.on{display:grid}#g3d figure{margin:0}#g3d img{width:100%;display:block}#g3d figcaption{font-size:12px;font-weight:800;color:var(--mute);letter-spacing:.04em}#g3d span{color:var(--str);font-size:22px;font-weight:800}
+.gcred{display:block;margin-top:14px;font-size:12px;color:var(--mute)}.gcred a{color:var(--mute)}
 </style>
 <div id="guide" class="ov" role="dialog" aria-label="Exercise guide"><div class="box gbox">
   <div class="gh"><h2 id="gTitle"></h2><button id="gX" aria-label="Close">×</button></div>
-  <svg id="gFig" class="gfig" viewBox="0 0 200 150" role="img" aria-label="Animated demonstration"></svg>
+  <div class="gwrap"><svg id="gFig" class="gfig" viewBox="0 0 200 150" role="img" aria-label="Start and finish position"></svg><span id="gLoad" class="gload" hidden>Loading 3D…</span></div>
+  <div id="g3d"></div>
   <div class="gbody" id="gBody"></div>
   <div class="glg" id="gLegend"></div>
   <ol id="gSteps"></ol>
+  <small class="gcred">3D model: <a href="https://sketchfab.com/3d-models/generalized-human-body-ff827a4f988d4ebbb7435e579e72848e">“Generalized Human Body” by tashtego</a>, CC BY-NC 4.0. Posed for Pulse.</small>
 </div></div>
 <div id="setm" class="ov" role="dialog" aria-label="Log set"><div class="box" style="width:min(360px,92vw)">
   <h2 id="smT"></h2><small id="smS"></small>
@@ -664,67 +670,70 @@ function archive(){
 /* Exercise guide: animated side-view figure + muscle map + steps */
 const GR=Math.PI/180,GL={t:36,ua:20,fa:19,th:29,sh:29};
 const gdir=a=>[Math.cos(a*GR),-Math.sin(a*GR)];
-function gik(P,T,a,b,pick){
-  let dx=T[0]-P[0],dy=T[1]-P[1],d=Math.hypot(dx,dy);d=Math.max(Math.abs(a-b)+.01,Math.min(a+b-.01,d||.01));
+/* Two-bone IK. The bend side is decided once per exercise (sg.fixed) so joints never flip mid-animation. */
+function gik(P,T,a,b,pick,key,sg){
+  let dx=T[0]-P[0],dy=T[1]-P[1],d0=Math.hypot(dx,dy),d=Math.max(Math.abs(a-b)+.01,Math.min(a+b-.01,d0||.01));
   const base=Math.atan2(dy,dx),al=Math.acos((a*a+d*d-b*b)/(2*a*d));
   const c1=[P[0]+a*Math.cos(base+al),P[1]+a*Math.sin(base+al)],c2=[P[0]+a*Math.cos(base-al),P[1]+a*Math.sin(base-al)];
-  const J=pick==='f'?(c1[0]>c2[0]?c1:c2):pick==='b'?(c1[0]<c2[0]?c1:c2):pick==='u'?(c1[1]<c2[1]?c1:c2):(c1[1]>c2[1]?c1:c2);
+  let sign=sg&&sg.fixed[key];
+  if(sign===undefined){const J0=pick==='f'?(c1[0]>c2[0]?c1:c2):pick==='b'?(c1[0]<c2[0]?c1:c2):pick==='u'?(c1[1]<c2[1]?c1:c2):(c1[1]>c2[1]?c1:c2);sign=J0===c1?1:-1;if(sg)sg.probe.push({key,sign,d:d0})}
+  const J=sign>0?c1:c2;
   const ex=T[0]-J[0],ey=T[1]-J[1],e=Math.hypot(ex,ey)||1;
   return[J,[J[0]+b*ex/e,J[1]+b*ey/e]];
 }
 /* Motions: poses A and B. H hip, t torso angle (90 = upright, 180 = head left), A/A2 ankles, W/W2 hands, fa foot angle. pk = knee/elbow bend picks */
 const MO={
- squat:{A:{H:[100,84],t:90,A:[100,142],W:[136,52]},B:{H:[84,112],t:55,A:[100,142],W:[140,84]}},
- legpress:{A:{H:[78,112],t:125,A:[128,86],W:[86,118],fa:60},B:{H:[78,112],t:125,A:[110,92],W:[86,118],fa:60},pk:{k:'u',e:'d'},props:['seat:50,118,100','platform']},
- rdl:{A:{H:[100,84],t:90,A:[100,142],W:[102,88]},B:{H:[92,84],t:18,A:[100,142],W:[126,110]}},
+ squat:{grip:0.35,A:{H:[100,84],t:90,A:[100,142],W:[136,52]},B:{H:[84,112],t:55,A:[100,142],W:[140,84]}},
+ legpress:{A:{H:[78,112],t:125,A:[128,86],W:[86,118],fa:60},B:{H:[78,112],t:125,A:[110,92],W:[86,118],fa:60},pk:{k:'u',e:'d'},props:['seat:50,118,100','backrest','platform']},
+ rdl:{grip:0.4,A:{H:[100,84],t:90,A:[100,142],W:[102,88]},B:{H:[92,84],t:18,A:[100,142],W:[126,110]}},
  deadlift:{A:{H:[100,84],t:90,A:[100,142],W:[102,90]},B:{H:[84,100],t:28,A:[100,142],W:[116,122]}},
- slrdl:{A:{H:[100,84],t:90,A:[100,142],A2:[100,142],W:[102,88]},B:{H:[94,84],t:12,A:[100,142],A2:[38,82],W:[130,112]},pk:{k2:'d'}},
+ slrdl:{grip:0.4,A:{H:[100,84],t:90,A:[100,142],A2:[100,142],W:[102,88]},B:{H:[94,84],t:12,A:[100,142],A2:[38,82],W:[130,112]},pk:{k2:'d'}},
  kbswing:{A:{H:[88,92],t:40,A:[100,142],W:[104,104]},B:{H:[100,84],t:92,A:[100,142],W:[138,52]}},
- bench:{A:{H:[124,98],t:180,A:[146,142],W:[88,60]},B:{H:[124,98],t:180,A:[146,142],W:[90,88]},pk:{k:'u',e:'d'},props:['bench:60,101,132']},
- pushup:{A:{H:[112,114],t:165,A:[164,138],W:[77,142]},B:{H:[112,126],t:172,A:[164,140],W:[78,142]},pk:{e:'u'}},
- pike:{A:{H:[118,94],t:220,A:[150,142],W:[62,142]},B:{H:[112,96],t:238,A:[150,142],W:[62,142]},pk:{e:'u',k:'u'}},
+ bench:{A:{H:[122,115],t:180,A:[150,142],W:[99,76]},B:{H:[122,115],t:180,A:[150,142],W:[100,102]},pk:{k:'u',e:'d'},props:['bench:56,121,134']},
+ pushup:{grip:0,A:{H:[112,114],t:165,A:[164,138],W:[77,142]},B:{H:[112,126],t:172,A:[164,140],W:[74,142]},pk:{e:'f'}},
+ pike:{grip:0,A:{H:[118,94],t:220,A:[150,142],W:[62,142]},B:{H:[112,96],t:238,A:[150,142],W:[62,142]},pk:{e:'u',k:'u'}},
  ohp:{A:{H:[100,84],t:90,A:[100,142],W:[106,46]},B:{H:[100,84],t:90,A:[100,142],W:[102,10]},pk:{e:'d'}},
- pullup:{A:{H:[100,88],t:90,A:[92,140],W:[100,13]},B:{H:[100,62],t:90,A:[92,114],W:[100,13]},pk:{e:'d',k:'b'},nofloor:1,props:['pbar:70,12,130']},
- latpd:{A:{H:[96,104],t:95,A:[124,142],W:[102,30]},B:{H:[96,104],t:100,A:[124,142],W:[104,62]},pk:{e:'d'},props:['seat:70,107,112']},
- tablerow:{A:{H:[110,124],t:168,A:[164,140],W:[78,80]},B:{H:[110,110],t:165,A:[164,140],W:[78,80]},pk:{e:'f'},props:['table:40,78,100']},
- bbrow:{A:{H:[92,84],t:20,A:[100,142],W:[126,108]},B:{H:[92,84],t:20,A:[100,142],W:[118,82]},pk:{e:'u'}},
- dbrow:{A:{H:[92,84],t:20,A:[100,142],W:[126,108],W2:[148,100]},B:{H:[92,84],t:20,A:[100,142],W:[116,84],W2:[148,100]},pk:{e:'u',e2:'d'},props:['bench:136,102,176']},
- cablerow:{A:{H:[80,120],t:80,A:[134,128],W:[120,90]},B:{H:[80,120],t:100,A:[134,128],W:[94,92]},pk:{e:'b',k:'u'},props:['seat:56,123,104']},
- towelrow:{A:{H:[90,96],t:100,A:[114,142],W:[120,62]},B:{H:[96,90],t:95,A:[114,142],W:[120,62]},pk:{e:'b'},props:['door:124']},
- lunge:{A:{H:[100,84],t:90,A:[100,142],A2:[100,142],W:[100,86]},B:{H:[94,110],t:88,A:[118,142],A2:[56,142],W:[96,112]},pk:{k2:'d'}},
- bss:{A:{H:[100,86],t:90,A:[112,142],A2:[56,100],W:[100,88]},B:{H:[96,108],t:84,A:[112,142],A2:[56,100],W:[98,112]},pk:{k2:'d'},props:['bench:36,103,70']},
- hipthrust:{A:{H:[95,124],t:134,A:[134,142],W:[95,118]},B:{H:[104,100],t:177,A:[134,142],W:[104,94]},pk:{k:'u',e:'u'},props:['bench:36,101,72']},
- bridge:{A:{H:[100,136],t:177,A:[132,142],A2:[144,99],W:[90,142]},B:{H:[100,120],t:210,A:[132,142],A2:[150,91],W:[90,142]},pk:{k:'u',k2:'u',e:'d'}},
- bridge2:{A:{H:[100,136],t:177,A:[132,142],W:[100,130]},B:{H:[100,120],t:210,A:[132,142],W:[100,114]},pk:{k:'u',e:'u'}},
- lateral:{front:1,A:{H:[100,84],W:[112,86]},B:{H:[100,84],W:[150,50]}},
- dips:{A:{H:[100,84],t:90,A:[84,130],W:[102,84]},B:{H:[100,104],t:80,A:[84,148],W:[102,84]},pk:{e:'b',k:'b'},nofloor:1,props:['pbar:80,86,124']},
+ pullup:{A:{H:[100,83],t:95,A:[97,140],W:[100,13],fa:-50},B:{H:[92.5,50],t:105,A:[98,106],W:[100,13],fa:-45},pk:{e:'d',k:'f'},nofloor:1,props:['pbar:70,12,130']},
+ latpd:{A:{H:[96,114],t:95,A:[126,142],W:[102,40]},B:{H:[96,114],t:100,A:[126,142],W:[104,74]},pk:{e:'d'},props:['seat:70,120,112']},
+ tablerow:{A:{H:[112,139],t:174,A:[164,142],W:[80,102]},B:{H:[112,126],t:162,A:[164,142],W:[80,102]},pk:{e:'f'},props:['table:40,102,100']},
+ bbrow:{A:{H:[92,84],t:20,A:[100,142],W:[126,108]},B:{H:[92,84],t:20,A:[100,142],W:[114,92]},pk:{e:'u'}},
+ dbrow:{A:{H:[92,84],t:20,A:[100,142],W:[126,108],W2:[148,100]},B:{H:[92,84],t:20,A:[100,142],W:[112,92],W2:[148,100]},pk:{e:'u',e2:'d'},props:['bench:136,102,176']},
+ cablerow:{grip:1,A:{H:[80,120],t:80,A:[134,128],W:[120,90]},B:{H:[80,120],t:100,A:[134,128],W:[94,92]},pk:{e:'b',k:'u'},props:['seat:56,123,104']},
+ towelrow:{A:{H:[88,100],t:108,A:[116,142],W:[118,64]},B:{H:[94,94],t:98,A:[116,142],W:[118,64]},pk:{e:'b'},props:['door:124']},
+ lunge:{grip:0.4,A:{H:[100,84],t:90,A:[100,142],A2:[100,142],W:[100,86]},B:{H:[94,110],t:88,A:[118,142],A2:[56,142],W:[96,112]},pk:{k2:'d'}},
+ bss:{grip:0.4,A:{H:[100,86],t:90,A:[114,142],A2:[58,114],W:[100,88]},B:{H:[96,108],t:84,A:[114,142],A2:[58,114],W:[98,112]},pk:{k2:'d'},props:['bench:36,120,70']},
+ hipthrust:{A:{H:[99,135],t:152.6,A:[134,142],W:[99,127]},B:{H:[103,120],t:180,A:[134,142],W:[103,112]},pk:{k:'u',e:'d'},props:['bench:30,123,72']},
+ bridge:{grip:0,A:{H:[100,132],t:178,A:[132,142],A2:[146,96],W:[86,140]},B:{H:[100,112],t:207,A:[132,142],A2:[152,84],W:[86,140]},pk:{k:'u',k2:'u',e:'d'}},
+ bridge2:{grip:0,A:{H:[100,132],t:178,A:[132,142],W:[100,126]},B:{H:[100,112],t:207,A:[132,142],W:[100,106]},pk:{k:'u',e:'u'}},
+ lateral:{front:1,A:{H:[100,84],W:[118,87]},B:{H:[100,84],W:[152,47]}},
+ dips:{A:{H:[100,84],t:90,A:[86,132],W:[102,84],fa:-40},B:{H:[100,104],t:82,A:[86,150],W:[102,84],fa:-40},pk:{e:'b',k:'f'},nofloor:1,props:['dbars:80,86,124']},
  pushdown:{A:{H:[100,84],t:90,A:[100,142],W:[112,64]},B:{H:[100,84],t:90,A:[100,142],W:[104,86]},pk:{e:'d'}},
  dbext:{A:{H:[100,84],t:90,A:[100,142],W:[96,12]},B:{H:[100,84],t:90,A:[100,142],W:[86,40]},pk:{e:'u'}},
- benchdip:{A:{H:[96,104],t:95,A:[140,142],W:[84,104]},B:{H:[96,124],t:95,A:[140,142],W:[84,104]},pk:{e:'b',k:'u'},props:['bench:56,106,90']},
+ benchdip:{grip:0.5,A:{H:[96,119],t:92,A:[150,142],W:[84,121]},B:{H:[96,139],t:92,A:[150,142],W:[84,121]},pk:{e:'b',k:'u'},props:['bench:52,122,88']},
  curl:{A:{H:[100,84],t:90,A:[100,142],W:[102,86]},B:{H:[100,84],t:90,A:[100,142],W:[114,54]},pk:{e:'d'}},
- calf:{A:{H:[100,84],t:90,A:[100,142],W:[100,86],fa:0},B:{H:[100,78],t:90,A:[100,136],W:[100,80],fa:-45}},
- hanglr:{A:{H:[100,88],t:90,A:[98,146],W:[100,13]},B:{H:[100,88],t:90,A:[154,80],W:[100,13]},nofloor:1,props:['pbar:70,12,130']},
- plank:{A:{H:[112,118],t:170,A:[164,140],W:[58,140]},B:{H:[112,114],t:169,A:[164,140],W:[58,140]},pk:{e:'d'}},
- deadbug:{A:{H:[110,134],t:180,A:[132,108],A2:[132,108],W:[74,96],W2:[74,96]},B:{H:[110,134],t:180,A:[166,126],A2:[132,108],W:[38,130],W2:[74,96]},pk:{k:'u',k2:'u',e:'u',e2:'u'}},
- run:{A:{H:[100,84],t:80,A:[122,128],A2:[74,134],W:[118,70],W2:[84,76]},B:{H:[100,82],t:80,A:[76,134],A2:[122,128],W:[84,76],W2:[118,70]},pk:{e:'d',e2:'d',k2:'b'}},
- walk:{A:{H:[100,84],t:88,A:[114,142],A2:[86,142],W:[110,84],W2:[90,84]},B:{H:[100,84],t:88,A:[86,142],A2:[114,142],W:[90,84],W2:[110,84]}},
- bike:{A:{H:[92,92],t:68,A:[124,124],A2:[100,124],W:[134,76]},B:{H:[92,92],t:68,A:[112,136],A2:[112,112],W:[134,76]},pk:{e:'d'},props:['pedal:112,124','handle:134,76','seat:82,95,102']},
+ calf:{grip:0.3,A:{H:[100,84],t:90,A:[100,142],W:[100,86],fa:0},B:{H:[100,78],t:90,A:[100,136],W:[100,80],fa:-45}},
+ hanglr:{A:{H:[100,88],t:90,A:[100,145.9],W:[100,13],fa:-80},B:{H:[100,88],t:90,A:[157.9,88],W:[100,13],fa:0},pk:{k:'f'},nofloor:1,props:['pbar:70,12,130']},
+ plank:{grip:0,A:{H:[112,121],t:171,A:[164,140],W:[57,141]},B:{H:[112,120],t:171,A:[164,140],W:[57,141]},pk:{e:'d'}},
+ deadbug:{grip:0,A:{H:[110,134],t:180,A:[132,108],A2:[132,108],W:[74,96],W2:[74,96]},B:{H:[110,134],t:180,A:[166,126],A2:[132,108],W:[38,130],W2:[74,96]},pk:{k:'u',k2:'u',e:'u',e2:'u'}},
+ run:{grip:0.55,A:{H:[100,84],t:82,A:[120,134],A2:[80,122],W:[118,62],W2:[90,74]},B:{H:[100,80],t:82,A:[80,122],A2:[120,134],W:[90,74],W2:[118,62]},pk:{e:'d',e2:'d'}},
+ walk:{grip:0.45,A:{H:[100,84],t:88,A:[114,142],A2:[86,142],W:[110,84],W2:[90,84]},B:{H:[100,84],t:88,A:[86,142],A2:[114,142],W:[90,84],W2:[110,84]}},
+ bike:{A:{H:[92,92],t:68,A:[124,124],A2:[100,124],W:[134,76]},B:{H:[92,92],t:68,A:[112,136],A2:[112,112],W:[134,76]},pk:{e:'d'},props:['pedal:112,124','handle','seat:82,95,102']},
  row:{A:{H:[86,124],t:60,A:[122,130],W:[126,96]},B:{H:[64,124],t:108,A:[134,130],W:[90,98]},pk:{k:'u',e:'b'},props:['rail:40,132,160']},
  rope:{A:{H:[100,84],t:90,A:[100,142],W:[114,86]},B:{H:[100,74],t:90,A:[100,132],W:[114,76]},props:['rope']},
- bag:{A:{H:[100,84],t:86,A:[106,142],A2:[88,142],W:[112,48],W2:[108,54]},B:{H:[102,84],t:84,A:[106,142],A2:[88,142],W:[138,48],W2:[108,54]},pk:{e:'d',e2:'d'},props:['bag']},
- burpee:{A:{H:[100,84],t:90,A:[100,142],W:[100,86]},B:{H:[112,114],t:165,A:[164,138],W:[77,142]},pk:{e:'u'}},
- stairs:{A:{H:[100,84],t:88,A:[100,142],A2:[100,142],W:[100,86]},B:{H:[106,70],t:88,A:[118,124],A2:[96,142],W:[106,72]},props:['step:106,124,150']},
- ellip:{A:{H:[100,84],t:86,A:[116,134],A2:[86,138],W:[124,58],W2:[112,62]},B:{H:[100,84],t:86,A:[86,138],A2:[116,134],W:[112,62],W2:[124,58]},pk:{e:'d',e2:'d'},props:['handle:124,58']}
+ bag:{A:{H:[100,86],t:87,A:[112,142],A2:[86,142],W:[114,46],W2:[112,48]},B:{H:[102,86],t:84,A:[112,142],A2:[86,142],W:[139,44],W2:[112,48]},pk:{e:'d',e2:'d',k:'f',k2:'f'},props:['bag']},
+ burpee:{grip:0,A:{H:[100,84],t:90,A:[100,142],W:[100,86]},B:{H:[112,114],t:165,A:[164,138],W:[77,142]},pk:{e:'u'}},
+ stairs:{grip:0.4,A:{H:[100,84],t:88,A:[100,142],A2:[100,142],W:[100,86]},B:{H:[106,70],t:88,A:[118,124],A2:[96,142],W:[106,72]},props:['step:106,124,150']},
+ ellip:{A:{H:[100,84],t:86,A:[116,134],A2:[86,138],W:[124,58],W2:[112,62]},B:{H:[100,84],t:86,A:[86,138],A2:[116,134],W:[112,62],W2:[124,58]},pk:{e:'d',e2:'d'},props:['handle']}
 };
 /* Exercises: [motion, extra props, main muscles, also works, steps] */
 const EXI={
- bbsq:['squat',['bar@S'],'quads glutes','hamstrings lowerback abs',['Bar on your upper back, feet shoulder-width apart.','Brace your core, then sit your hips back and down until your thighs are at least parallel.','Keep your chest up and knees in line with your toes.','Drive through the whole foot to stand up.'],{A:{W:[94,48]},B:{W:[98,82]},pk:{e:'d'}}],
+ bbsq:['squat',['bar@Sb'],'quads glutes','hamstrings lowerback abs',['Bar on your upper back, feet shoulder-width apart.','Brace your core, then sit your hips back and down until your thighs are at least parallel.','Keep your chest up and knees in line with your toes.','Drive through the whole foot to stand up.'],{A:{W:[94,48]},B:{W:[98,82]},pk:{e:'d'}}],
  legpress:['legpress',[],'quads glutes','hamstrings',['Feet hip-width on the platform.','Lower until your knees are about 90°, lower back stays on the pad.','Press through your heels without locking the knees.']],
- goblet:['squat',['db@W'],'quads glutes','abs upperback',['Hold the weight against your chest, elbows down.','Squat down between your knees with your chest up.','Push back up through the middle of your feet.'],{A:{W:[110,60]},B:{W:[114,94]},pk:{e:'d'}}],
+ goblet:['squat',['db1@W'],'quads glutes','abs upperback',['Hold the weight against your chest, elbows down.','Squat down between your knees with your chest up.','Push back up through the middle of your feet.'],{A:{W:[110,60]},B:{W:[114,94]},pk:{e:'d'}}],
  bwsq:['squat',[],'quads glutes','hamstrings abs',['Feet shoulder-width apart, arms forward for balance.','Sit back and down as deep as you can control.','Stand up and squeeze your glutes at the top.']],
  dead:['deadlift',['bar@W'],'hamstrings glutes lowerback','quads traps forearms lats',['Bar over the middle of your feet, grip just outside your knees.','Flat back, chest up, pull the slack out of the bar.','Push the floor away and stand tall with the bar close to your legs.','Lower it by pushing your hips back first.']],
  dbrdl:['rdl',['db@W'],'hamstrings glutes','lowerback forearms',['Stand tall with the dumbbells in front of your thighs.','Soft knees, push your hips back and slide the weights down your legs.','Stop when you feel a stretch in your hamstrings, back flat.','Squeeze your glutes to stand up.']],
- kbswing:['kbswing',['kb@W'],'glutes hamstrings','lowerback shoulders abs',['Hike the kettlebell back between your legs.','Snap your hips forward hard so the bell floats to chest height.','Your arms only guide it. Let it fall back and hinge again.']],
+ kbswing:['kbswing',['kb1@W'],'glutes hamstrings','lowerback shoulders abs',['Hike the kettlebell back between your legs.','Snap your hips forward hard so the bell floats to chest height.','Your arms only guide it. Let it fall back and hinge again.']],
  slrdl:['slrdl',[],'hamstrings glutes','lowerback abs',['Stand on one leg with a soft knee.','Tip forward from the hip while the free leg goes straight back.','Keep your hips square and back flat.','Squeeze the standing glute to come back up.']],
  bbbench:['bench',['bar@W'],'chest','triceps shoulders',['Lie with your eyes under the bar, feet flat on the floor.','Lower the bar to mid-chest with elbows at about 45°.','Press up and slightly back over your shoulders.']],
  dbbench:['bench',['db@W'],'chest','triceps shoulders',['Lie on the bench with a dumbbell in each hand above your chest.','Lower them to the sides of your chest, elbows at about 45°.','Press back up until your arms are straight.']],
@@ -732,13 +741,13 @@ const EXI={
  pushup:['pushup',[],'chest','triceps shoulders abs',['Hands a little wider than your shoulders, body straight.','Lower your chest to the floor in one line.','Press back up.']],
  ohp:['ohp',['bar@W'],'shoulders','triceps traps abs',['Bar on the front of your shoulders, grip just outside them.','Squeeze your glutes and press straight up, moving your head back out of the way.','Lock out with the bar over the middle of your feet.']],
  dbohp:['ohp',['db@W'],'shoulders','triceps traps abs',['Dumbbells at shoulder height, palms forward.','Press up until your arms are straight.','Lower slowly back to your shoulders.']],
- kbpress:['ohp',['kb@W'],'shoulders','triceps abs',['Hold the kettlebell at your shoulder, wrist straight.','Press it overhead until your arm is locked.','Lower it back to your shoulder under control.']],
+ kbpress:['ohp',['kb@W1'],'shoulders','triceps abs',['Hold the kettlebell at your shoulder, wrist straight.','Press it overhead until your arm is locked.','Lower it back to your shoulder under control.'],{A:{W2:[100,86]},B:{W2:[100,86]}}],
  pike:['pike',[],'shoulders','triceps chest',['Hips high, body in an upside-down V.','Bend your elbows and lower the top of your head toward the floor.','Press back up.']],
  pullup:['pullup',[],'lats','biceps upperback forearms',['Hang with hands a bit wider than your shoulders, palms away.','Pull your shoulders down, then pull your chest up to the bar.','Lower all the way down under control.']],
- latpd:['latpd',['cable@W:102,6'],'lats','biceps upperback',['Thighs under the pad, wide grip.','Pull the bar to your upper chest, leaning back a little.','Let it up slowly until your arms are straight.']],
+ latpd:['latpd',['cable@W:102,6','lbar'],'lats','biceps upperback',['Thighs under the pad, wide grip.','Pull the bar to your upper chest, leaning back a little.','Let it up slowly until your arms are straight.']],
  bandpd:['latpd',['band@W:102,6'],'lats','biceps upperback',['Anchor the band high and kneel or sit under it.','Pull your elbows down to your sides.','Let the band back up slowly.']],
  tablerow:['tablerow',[],'upperback lats','biceps',['Lie under a sturdy table and grip the edge.','Keep your body straight from heels to head.','Pull your chest up to the table, then lower slowly.']],
- dbrow:['dbrow',['db@W'],'lats upperback','biceps forearms',['One hand and knee on the bench, back flat.','Row the dumbbell up toward your hip.','Lower until your arm is straight.']],
+ dbrow:['dbrow',['db@W'],'lats upperback','biceps forearms',['Brace one hand on a bench, back flat and close to parallel with the floor.','Row the dumbbell up toward your hip.','Lower until your arm is straight.']],
  bbrow:['bbrow',['bar@W'],'upperback lats','biceps lowerback forearms',['Hinge forward with a flat back.','Pull the bar to your lower ribs.','Lower it with control.']],
  cablerow:['cablerow',['cable@W:176,100'],'upperback lats','biceps',['Sit tall with soft knees.','Pull the handle to your stomach and squeeze your shoulder blades.','Reach forward slowly.']],
  kbrow:['dbrow',['kb@W'],'lats upperback','biceps forearms',['One hand on a bench, back flat.','Row the kettlebell toward your hip.','Lower until your arm is straight.']],
@@ -748,7 +757,7 @@ const EXI={
  dblunge:['lunge',['db@W'],'quads glutes','hamstrings calves',['Hold the dumbbells at your sides.','Step forward and lower your back knee toward the floor.','Push off and step into the next lunge.']],
  revlunge:['lunge',[],'quads glutes','hamstrings calves',['Stand tall, step one foot back.','Lower until both knees are about 90°.','Push through the front foot to stand up.']],
  hipthrust:['hipthrust',['bar@W'],'glutes','hamstrings quads',['Upper back on the bench, bar over your hips.','Drive your hips up until your body is flat from shoulders to knees.','Pause and squeeze, then lower.']],
- dbthrust:['hipthrust',['db@W'],'glutes','hamstrings quads',['Upper back on the bench, dumbbell on your hips.','Drive your hips up until your body is flat.','Pause and squeeze, then lower.']],
+ dbthrust:['hipthrust',['dbh@W'],'glutes','hamstrings quads',['Upper back on the bench, dumbbell on your hips.','Drive your hips up until your body is flat.','Pause and squeeze, then lower.']],
  kbthrust:['bridge2',['kb@W'],'glutes','hamstrings',['Lie on your back with the kettlebell on your hips.','Push through your heels and lift your hips.','Squeeze at the top, then lower.']],
  bridge:['bridge',[],'glutes','hamstrings abs',['Lie on your back, one foot planted and the other leg up.','Push through the heel and lift your hips.','Lower slowly. Switch legs.']],
  latraise:['lateral',['db@W'],'shoulders','traps',['Light dumbbells at your sides, slight bend in the elbows.','Raise your arms out to the side to shoulder height.','Lower slowly.']],
@@ -756,9 +765,9 @@ const EXI={
  bandlat:['lateral',['band@W:112,142'],'shoulders','traps',['Stand on the band, ends in your hands.','Raise your arms out to the side to shoulder height.','Lower slowly.']],
  dips:['dips',[],'triceps chest','shoulders',['Support yourself on straight arms.','Lean forward a little and lower until your shoulders are below your elbows.','Press back up.']],
  pushdown:['pushdown',['cable@W:118,6'],'triceps','forearms',['Elbows pinned to your sides.','Push the handle down until your arms are straight.','Let it back up to about 90°.']],
- dbext:['dbext',['db@W'],'triceps','shoulders',['Hold one dumbbell overhead with both hands.','Lower it behind your head, elbows pointing up.','Extend your arms back up.']],
+ dbext:['dbext',['db1@W'],'triceps','shoulders',['Hold one dumbbell overhead with both hands.','Lower it behind your head, elbows pointing up.','Extend your arms back up.']],
  benchdip:['benchdip',[],'triceps','chest shoulders',['Hands on the bench behind you, legs forward.','Bend your elbows and lower your hips toward the floor.','Press back up.']],
- diamond:['pushup',[],'triceps chest','shoulders',['Hands together under your chest, forming a diamond.','Lower your chest to your hands, elbows close.','Press back up.']],
+ diamond:['pushup',['narrow'],'triceps chest','shoulders',['Hands together under your chest, forming a diamond.','Lower your chest to your hands, elbows close.','Press back up.']],
  bbcurl:['curl',['bar@W'],'biceps','forearms',['Elbows at your sides.','Curl the bar up to shoulder height.','Lower all the way.']],
  dbcurl:['curl',['db@W'],'biceps','forearms',['Elbows at your sides, palms forward.','Curl the dumbbells up to your shoulders.','Lower all the way.']],
  chin:['pullup',[],'biceps lats','upperback forearms',['Hang with palms facing you, shoulder-width grip.','Pull your chin over the bar.','Lower all the way under control.']],
@@ -784,35 +793,76 @@ const EXI={
 const MUS={chest:'Chest',shoulders:'Shoulders',triceps:'Triceps',biceps:'Biceps',forearms:'Forearms',abs:'Abs',obliques:'Obliques',traps:'Traps',lats:'Lats',upperback:'Upper back',lowerback:'Lower back',glutes:'Glutes',quads:'Quads',hamstrings:'Hamstrings',calves:'Calves'};
 
 function gmix(a,b,p){if(a===undefined)return b;if(b===undefined)return a;if(Array.isArray(a))return a.map((v,i)=>v+(b[i]-v)*p);return a+(b-a)*p}
-function gpose(A,B,p){const o={};for(const k of new Set([...Object.keys(A),...Object.keys(B)]))o[k]=gmix(A[k],B[k],p);return o}
+/* Hands and feet move in arcs around the shoulder/hip (polar interpolation), so straight limbs stay straight while swinging */
+function gpose(A,B,p,front){
+  const o={};for(const k of new Set([...Object.keys(A),...Object.keys(B)]))o[k]=gmix(A[k],B[k],p);
+  const sh=P=>{if(front)return[P.H[0]+13,P.H[1]-36];const d=gdir(P.t||90);return[P.H[0]+GL.t*d[0],P.H[1]+GL.t*d[1]]};
+  const arc=(k,root)=>{const a=A[k]||(k.endsWith('2')?A[k[0]]:undefined),b=B[k]||(k.endsWith('2')?B[k[0]]:undefined);if(!a||!b||(A[k]&&B[k]&&a[0]===b[0]&&a[1]===b[1]))return;
+    const ra=root(A),rb=root(B),ro=root(o),va=[a[0]-ra[0],a[1]-ra[1]],vb=[b[0]-rb[0],b[1]-rb[1]];
+    const aa=Math.atan2(va[1],va[0]);let ab=Math.atan2(vb[1],vb[0]);if(ab-aa>Math.PI)ab-=2*Math.PI;if(aa-ab>Math.PI)ab+=2*Math.PI;
+    const ang=aa+(ab-aa)*p,len=Math.hypot(...va)+(Math.hypot(...vb)-Math.hypot(...va))*p;o[k]=[ro[0]+len*Math.cos(ang),ro[1]+len*Math.sin(ang)]};
+  arc('A',P=>P.H);arc('A2',P=>P.H);arc('W',sh);if(!front)arc('W2',sh);
+  return o;
+}
 function gline(a,b,w,c){return`<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`}
-function gfigure(mo,P,props){
-  const pk=mo.pk||{},F='#e9e9ee',F2='#8a8a94',out=[];
+/* Body drawing: tapered limbs with shirt, shorts, skin and shoes. Far-side limbs are shaded darker. */
+const GC={sk:'#d5a083',sk2:'#9c7059',sh:'#3f5168',sh2:'#2b3747',pa:'#25252c',pa2:'#18181d',shoe:'#eeeef2',shoe2:'#a9a9b3',hair:'#2a1d16'};
+const gf=n=>n.toFixed(1);
+function gseg(a,b,w1,w2,c){
+  const dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1,nx=-dy/l,ny=dx/l;
+  return`<path d="M${gf(a[0]+nx*w1/2)} ${gf(a[1]+ny*w1/2)}L${gf(b[0]+nx*w2/2)} ${gf(b[1]+ny*w2/2)}L${gf(b[0]-nx*w2/2)} ${gf(b[1]-ny*w2/2)}L${gf(a[0]-nx*w1/2)} ${gf(a[1]-ny*w1/2)}Z" fill="${c}"/><circle cx="${gf(a[0])}" cy="${gf(a[1])}" r="${gf(w1/2)}" fill="${c}"/><circle cx="${gf(b[0])}" cy="${gf(b[1])}" r="${gf(w2/2)}" fill="${c}"/>`;
+}
+const glerp=(a,b,p)=>[a[0]+(b[0]-a[0])*p,a[1]+(b[1]-a[1])*p];
+function gleg(H,K,A,T,far){
+  const sk=far?GC.sk2:GC.sk,pa=far?GC.pa2:GC.pa,sho=far?GC.shoe2:GC.shoe;
+  return gseg(H,K,11,8.5,sk)+gseg(K,glerp(K,A,.45),8.5,7.5,sk)+gseg(glerp(K,A,.45),A,7.5,5,sk)+gseg(H,glerp(H,K,.62),12.5,10.5,pa)+gseg(A,T,6,5,sho);
+}
+function garm(S,E,W,far){
+  const sk=far?GC.sk2:GC.sk,sh=far?GC.sh2:GC.sh;
+  return gseg(S,E,8,6.5,sk)+gseg(E,W,6,4.5,sk)+`<circle cx="${gf(W[0])}" cy="${gf(W[1])}" r="3.2" fill="${sk}"/>`+gseg(S,glerp(S,E,.42),9.5,8.5,sh);
+}
+function gfigure(mo,P,props,sg,nofloor){
+  const pk=mo.pk||{},out=[];
   let J={H:P.H};
-  if(!mo.nofloor)out.push(gline([10,142.5],[190,142.5],1.5,'#44444c'));
+  if(!mo.nofloor&&!nofloor)out.push(gline([10,145.5],[190,145.5],1.5,'#44444c'));
   if(mo.front){
-    const S=[P.H[0],P.H[1]-36],sr=[S[0]+13,S[1]],sl=[S[0]-13,S[1]],W2=[2*S[0]-P.W[0],P.W[1]];
-    const [er,wr]=gik(sr,P.W,GL.ua,GL.fa,'f'),[el,wl]=gik(sl,W2,GL.ua,GL.fa,'b');
-    out.push(gline([P.H[0]-8,P.H[1]],[P.H[0]-10,142],7,F),gline([P.H[0]+8,P.H[1]],[P.H[0]+10,142],7,F),gline(P.H,S,12,F),gline(sl,sr,7,F),gline(sr,er,6,F),gline(er,wr,6,F),gline(sl,el,6,F),gline(el,wl,6,F));
-    out.push(`<circle cx="${S[0]}" cy="${S[1]-12}" r="8" fill="${F}"/>`);
-    J={H:P.H,S,W:wr,W2:wl};
-  }else{
-    const d=gdir(P.t),S=[P.H[0]+GL.t*d[0],P.H[1]+GL.t*d[1]],hd=[S[0]+11*d[0],S[1]+11*d[1]];
-    const leg=(A,k)=>{const [K,An]=gik(P.H,A,GL.th,GL.sh,k||'f'),fd=gdir(P.fa||0);return[K,An,[An[0]+9*fd[0],An[1]+9*fd[1]]]};
-    const arm=(W,e)=>gik(S,W,GL.ua,GL.fa,e||'d');
-    const L1=leg(P.A,pk.k),L2=leg(P.A2||P.A,pk.k2||pk.k),A1=arm(P.W,pk.e),A2=arm(P.W2||P.W,pk.e2||pk.e);
-    out.push(gline(P.H,L2[0],7,F2),gline(L2[0],L2[1],6,F2),gline(L2[1],L2[2],4,F2),gline(S,A2[0],5.5,F2),gline(A2[0],A2[1],5,F2));
+    const H=P.H,S=[H[0],H[1]-36],sr=[S[0]+14,S[1]+2],sl=[S[0]-14,S[1]+2],W2=[2*S[0]-P.W[0],P.W[1]];
+    const [er,wr]=gik(sr,P.W,GL.ua,GL.fa,'f','er',sg),[el,wl]=gik(sl,W2,GL.ua,GL.fa,'b','el',sg);
     out.push('<g data-props-back></g>');
-    out.push(gline(P.H,S,11,F),`<circle cx="${hd[0].toFixed(1)}" cy="${hd[1].toFixed(1)}" r="7.5" fill="${F}"/>`);
-    out.push(gline(P.H,L1[0],7,F),gline(L1[0],L1[1],6,F),gline(L1[1],L1[2],4,F),gline(S,A1[0],6,F),gline(A1[0],A1[1],5.5,F));
-    J={H:P.H,S,W:A1[1],W2:A2[1],A:L1[1]};
+    for(const sx of [-1,1]){const h=[H[0]+sx*6.5,H[1]],k=[H[0]+sx*8,H[1]+29],a=[H[0]+sx*9,138];out.push(gseg(h,k,12,9,GC.sk)+gseg(k,a,9,5.5,GC.sk)+gseg(h,glerp(h,k,.6),13.5,11.5,GC.pa)+`<ellipse cx="${a[0]+sx*2}" cy="140" rx="5.5" ry="3" fill="${GC.shoe}"/>`)}
+    out.push(garm(sr,er,wr),garm(sl,el,wl));
+    out.push(`<path d="M${S[0]-16} ${S[1]+1}Q${S[0]} ${S[1]-4} ${S[0]+16} ${S[1]+1}L${H[0]+11} ${H[1]-6}L${H[0]+11} ${H[1]+4}L${H[0]-11} ${H[1]+4}L${H[0]-11} ${H[1]-6}Z" fill="${GC.sh}"/><rect x="${H[0]-11.5}" y="${H[1]-4}" width="23" height="12" rx="3" fill="${GC.pa}"/>`);
+    out.push(gseg([S[0],S[1]],[S[0],S[1]-7],6,5.5,GC.sk),`<circle cx="${S[0]}" cy="${S[1]-14}" r="8" fill="${GC.hair}"/><ellipse cx="${S[0]}" cy="${S[1]-12.5}" rx="7.2" ry="7.6" fill="${GC.sk}"/>`);
+    J={H,S,W:wr,W2:wl};
+  }else{
+    const H=P.H,d=gdir(P.t),n=[-d[1],d[0]],S=[H[0]+GL.t*d[0],H[1]+GL.t*d[1]],hd=[S[0]+12.5*d[0],S[1]+12.5*d[1]];
+    const at=(a,b)=>[H[0]+d[0]*a+n[0]*b,H[1]+d[1]*a+n[1]*b];
+    const leg=(A,k,key)=>{const [K,An]=gik(H,A,GL.th,GL.sh,k||'f',key,sg),fd=gdir(P.fa||0);return[K,An,[An[0]+10*fd[0],An[1]+10*fd[1]]]};
+    const arm=(W,e,key)=>gik(S,W,GL.ua,GL.fa,e||'d',key,sg);
+    const L1=leg(P.A,pk.k,'k'),L2=leg(P.A2||P.A,pk.k2||pk.k,'k2'),A1=arm(P.W,pk.e,'e'),A2=arm(P.W2||P.W,pk.e2||pk.e,'e2');
+    out.push(gleg(H,L2[0],L2[1],L2[2],1),garm(S,A2[0],A2[1],1));
+    out.push('<g data-props-back></g>');
+    const p=[at(-2,-8),at(-2,7.5),at(14,7),at(27,10.5),at(36,7),at(38,-3),at(35,-8.5),at(17,-6.5)];
+    out.push(`<path d="M${gf(p[0][0])} ${gf(p[0][1])}L${gf(p[1][0])} ${gf(p[1][1])}Q${gf(p[2][0])} ${gf(p[2][1])} ${gf(p[3][0])} ${gf(p[3][1])}Q${gf(p[4][0])} ${gf(p[4][1])} ${gf(p[5][0])} ${gf(p[5][1])}L${gf(p[6][0])} ${gf(p[6][1])}Q${gf(p[7][0])} ${gf(p[7][1])} ${gf(p[0][0])} ${gf(p[0][1])}Z" fill="${GC.sh}"/>`);
+    const q=[at(-3,-8.5),at(-3,8),at(9,8.5),at(9,-8.5)];
+    out.push(`<path d="M${q.map(v=>gf(v[0])+' '+gf(v[1])).join('L')}Z" fill="${GC.pa}"/>`);
+    const nk=[S[0]+6*d[0],S[1]+6*d[1]];
+    out.push(gseg(S,nk,6.5,6,GC.sk));
+    out.push(`<circle cx="${gf(hd[0]-n[0]*1.3+d[0]*1.2)}" cy="${gf(hd[1]-n[1]*1.3+d[1]*1.2)}" r="7.8" fill="${GC.hair}"/><circle cx="${gf(hd[0]+n[0]*.8)}" cy="${gf(hd[1]+n[1]*.8)}" r="7.2" fill="${GC.sk}"/><circle cx="${gf(hd[0]+n[0]*7.4-d[0]*.5)}" cy="${gf(hd[1]+n[1]*7.4-d[1]*.5)}" r="1.6" fill="${GC.sk}"/><circle cx="${gf(hd[0]+n[0]*4.6+d[0]*1.6)}" cy="${gf(hd[1]+n[1]*4.6+d[1]*1.6)}" r="1" fill="#3a2a22"/><ellipse cx="${gf(hd[0]-n[0]*.8)}" cy="${gf(hd[1]-n[1]*.8)}" rx="1.2" ry="1.8" fill="#c18c70"/>`);
+    out.push(gleg(H,L1[0],L1[1],L1[2]),garm(S,A1[0],A1[1]));
+    J={H,S,n,d,Sb:[S[0]-n[0]*6-d[0]*2,S[1]-n[1]*6-d[1]*2],W:A1[1],W2:A2[1],A:L1[1]};
   }
   const back=[],front=[];
   for(const tok of props){
     const m=tok.match(/^(\w+)(?:@(\w+))?(?::([\d.,-]+))?$/);if(!m)continue;
     const n=m[1],at=J[m[2]]||J.W,a=(m[3]||'').split(',').map(Number);
     const PC='#ff8a3d',EQ='#6c6c78';
-    if(n==='bar')front.push(`<circle cx="${at[0]}" cy="${at[1]}" r="10" fill="none" stroke="${PC}" stroke-width="4"/><circle cx="${at[0]}" cy="${at[1]}" r="2.5" fill="${PC}"/>`);
+    if(n==='dbh')front.push(`<rect x="${at[0]-9}" y="${at[1]-3.5}" width="18" height="7" rx="2" fill="${PC}"/>`);
+    else if(n==='kb1')front.push(`<circle cx="${at[0]}" cy="${at[1]+8}" r="7" fill="${PC}"/><path d="M${at[0]-4} ${at[1]+3}Q${at[0]} ${at[1]-5} ${at[0]+4} ${at[1]+3}" stroke="${PC}" stroke-width="2.5" fill="none"/>`);
+    else if(n==='db1')front.push(`<rect x="${gf(at[0]-3.5)}" y="${gf(at[1]-9)}" width="7" height="18" rx="2" fill="${PC}"/>`);
+    else if(n==='db'&&mo.front){for(const w of [J.W,J.W2])front.push(`<rect x="${gf(w[0]-5)}" y="${gf(w[1]-7)}" width="10" height="14" rx="3" fill="${PC}"/>`)}
+    else if(n==='bar'&&m[2]==='Sb')back.push(`<circle cx="${gf(at[0])}" cy="${gf(at[1])}" r="10" fill="none" stroke="${PC}" stroke-width="4"/><circle cx="${gf(at[0])}" cy="${gf(at[1])}" r="2.5" fill="${PC}"/>`);
+    else if(n==='bar')front.push(`<circle cx="${at[0]}" cy="${at[1]}" r="10" fill="none" stroke="${PC}" stroke-width="4"/><circle cx="${at[0]}" cy="${at[1]}" r="2.5" fill="${PC}"/>`);
     else if(n==='db')front.push(`<rect x="${at[0]-9}" y="${at[1]-3.5}" width="18" height="7" rx="2" fill="${PC}"/><rect x="${at[0]-11}" y="${at[1]-6}" width="5" height="12" rx="1.5" fill="${PC}"/><rect x="${at[0]+6}" y="${at[1]-6}" width="5" height="12" rx="1.5" fill="${PC}"/>`);
     else if(n==='kb')front.push(`<circle cx="${at[0]}" cy="${at[1]+8}" r="7" fill="${PC}"/><path d="M${at[0]-4} ${at[1]+3}Q${at[0]} ${at[1]-5} ${at[0]+4} ${at[1]+3}" stroke="${PC}" stroke-width="2.5" fill="none"/>`);
     else if(n==='handle')front.push(`<rect x="${at[0]-7}" y="${(a.length>1?a[1]:at[1])-2}" width="14" height="5" rx="2" fill="${PC}" transform="translate(${a.length>1?a[0]-at[0]:0} 0)"/>`);
@@ -820,12 +870,13 @@ function gfigure(mo,P,props){
     else if(n==='band')back.push(`<line x1="${at[0]}" y1="${at[1]}" x2="${a[0]}" y2="${a[1]}" stroke="#3fe3cf" stroke-width="2" stroke-dasharray="4 3"/>`);
     else if(n==='bench')back.push(`<rect x="${a[0]}" y="${a[1]}" width="${a[2]-a[0]}" height="6" rx="2" fill="${EQ}"/>`,gline([a[0]+6,a[1]+6],[a[0]+6,142],3,EQ),gline([a[2]-6,a[1]+6],[a[2]-6,142],3,EQ));
     else if(n==='seat')back.push(`<rect x="${a[0]}" y="${a[1]}" width="${a[2]-a[0]}" height="6" rx="2" fill="${EQ}"/>`,gline([(a[0]+a[2])/2,a[1]+6],[(a[0]+a[2])/2,142],3,EQ));
-    else if(n==='pbar'||n==='table'||n==='rail')back.push(gline([a[0],a[1]],[a[2],a[1]],n==='table'?5:4,EQ));
+    else if(n==='pbar'||n==='dbars'||n==='table'||n==='rail')back.push(gline([a[0],a[1]],[a[2],a[1]],n==='table'?5:4,EQ));
+    else if(n==='backrest'){const nn=J.n,dd=J.d,a1=[J.H[0]-nn[0]*10-dd[0]*4,J.H[1]-nn[1]*10-dd[1]*4],a2=[J.S[0]-nn[0]*10+dd[0]*4,J.S[1]-nn[1]*10+dd[1]*4];back.push(gline(a1,a2,5,EQ))}
     else if(n==='door')back.push(gline([a[0],18],[a[0],142],6,EQ));
     else if(n==='step')back.push(`<rect x="${a[0]}" y="${a[1]}" width="${a[2]-a[0]}" height="${142-a[1]}" fill="${EQ}"/>`);
     else if(n==='platform'){const A=J.A||[0,0];back.push(gline([A[0]+6,A[1]+14],[A[0]+18,A[1]-10],5,EQ))}
     else if(n==='pedal')back.push(`<circle cx="${a[0]}" cy="${a[1]}" r="12" fill="none" stroke="${EQ}" stroke-width="2"/>`,gline([a[0],a[1]],[a[0],142],3,EQ));
-    else if(n==='bag')back.push(gline([150,4],[150,22],2,EQ),`<rect x="142" y="22" width="18" height="70" rx="6" fill="#b0394e"/>`);
+    else if(n==='bag')back.push(gline([150,4],[150,22],2,EQ),`<rect x="141" y="22" width="18" height="70" rx="6" fill="#b0394e"/>`);
     else if(n==='tread')back.push(`<rect x="54" y="142" width="96" height="5" rx="2" fill="${EQ}"/>`);
     else if(n==='rope'){const w=J.W,lo=P.H[1]<80;back.push(`<path d="M${w[0]} ${w[1]}C${w[0]+30} ${lo?w[1]-110:w[1]+70} ${w[0]-56} ${lo?w[1]-110:w[1]+70} ${w[0]-28} ${w[1]}" stroke="#3fe3cf" stroke-width="2" fill="none"/>`)}
   }
@@ -842,7 +893,6 @@ function gbody(main,also){
   const svg=(s,l)=>`<figure><svg viewBox="0 0 100 176" aria-hidden="true">${s}</svg><figcaption>${l}</figcaption></figure>`;
   return svg(front,'Front')+svg(back,'Back');
 }
-let GANIM=null;
 function openGuide(id){
   const key=id.replace(/^c-/,''),x=EXI[key];if(!x)return;
   const mo=MO[x[0]],[,props,mainS,alsoS,steps,ov]=x,main=mainS.split(' '),also=alsoS?alsoS.split(' '):[];
@@ -853,14 +903,32 @@ function openGuide(id){
   document.getElementById('gBody').innerHTML=gbody(main,also);
   document.getElementById('gLegend').innerHTML=`<span><i style="background:#ff3344"></i>Main: ${main.map(m=>MUS[m]).join(', ')}</span>`+(also.length?`<span><i style="background:rgba(255,51,68,.45)"></i>Also: ${also.map(m=>MUS[m]).join(', ')}</span>`:'');
   document.getElementById('gSteps').innerHTML=steps.map(s=>`<li>${s}</li>`).join('');
-  const svg=document.getElementById('gFig'),reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  cancelAnimationFrame(GANIM);
-  document.getElementById('guide').toggleAttribute('data-r',reduce);
-  if(reduce){svg.setAttribute('viewBox','0 0 400 150');svg.innerHTML=gfigure(M,M.A,allProps)+`<g transform="translate(200 0)">${gfigure(M,M.B,allProps)}</g>`}
-  else{svg.setAttribute('viewBox','0 0 200 150');const t0=performance.now();const tick=now=>{const p=(1-Math.cos((now-t0)/2400*2*Math.PI))/2;svg.innerHTML=gfigure(M,gpose(M.A,M.B,p),allProps);GANIM=requestAnimationFrame(tick)};GANIM=requestAnimationFrame(tick)}
+  const sg={fixed:{},probe:[]};{const a={fixed:{},probe:[]},b={fixed:{},probe:[]};gfigure(M,M.A,[],a);gfigure(M,M.B,[],b);for(const x of a.probe){const y=b.probe.find(q=>q.key===x.key);sg.fixed[x.key]=(y&&y.d<x.d)?y.sign:x.sign}}
+  const svg=document.getElementById('gFig');
   document.getElementById('guide').classList.add('on');
+  svg.innerHTML=`<g id="gfa">${gfigure(M,M.A,allProps,sg,1)}</g><g id="gfb">${gfigure(M,M.B,allProps,sg,1)}</g>`;
+  const ga=document.getElementById('gfa'),gb=document.getElementById('gfb'),a=ga.getBBox(),b=gb.getBBox(),gap=26,pad=8;
+  const dx=a.x+a.width+gap-b.x;gb.setAttribute('transform',`translate(${gf(dx)} 0)`);
+  const top=Math.min(a.y,b.y)-16,bot=mo.nofloor?Math.max(a.y+a.height,b.y+b.height)+6:150,W=a.width+gap+b.width+pad*2;
+  const fl=(x,w)=>mo.nofloor?'':gline([x-4,145.5],[x+w+4,145.5],1.5,'#44444c');
+  const lab=(x,t)=>`<text x="${gf(x)}" y="${gf(top+10)}" fill="#a4a4ad" font-size="8.5" font-weight="700" font-family="Manrope,system-ui,sans-serif">${t}</text>`;
+  const ax=a.x+a.width+gap/2,ay=(top+bot)/2;
+  svg.insertAdjacentHTML('afterbegin',fl(a.x,a.width)+fl(b.x+dx,b.width));
+  svg.insertAdjacentHTML('beforeend',lab(a.x,id.startsWith('c-')?'POSITION 1':'1 · START')+lab(b.x+dx,id.startsWith('c-')?'POSITION 2':'2 · FINISH')+`<path d="M${gf(ax-7)} ${gf(ay)}h12m-4 -4l4 4l-4 4" stroke="#ff5c72" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`);
+  svg.setAttribute('viewBox',`${gf(a.x-pad)} ${gf(top)} ${gf(W)} ${gf(bot-top)}`);
+  show3D(id,M,allProps);
+
 }
-function closeGuide(){cancelAnimationFrame(GANIM);document.getElementById('guide').classList.remove('on')}
+/* 3D version: renders start/finish with the rigged model; the flat drawing stays as placeholder and fallback */
+const G3C=new Map();let G3N=0;
+function show3D(id,M,props){
+  const box=document.getElementById('g3d'),svg=document.getElementById('gFig'),n=++G3N,cap=id.startsWith('c-')?['POSITION 1','POSITION 2']:['1 · START','2 · FINISH'];
+  box.classList.remove('on');svg.style.display='';document.getElementById('gLoad').hidden=false;
+  const put=imgs=>{if(n!==G3N)return;box.innerHTML=`<figure><figcaption>${cap[0]}</figcaption><img src="${imgs[0]}" alt="Start position"></figure><span aria-hidden="true">→</span><figure><figcaption>${cap[1]}</figcaption><img src="${imgs[1]}" alt="Finish position"></figure>`;box.classList.add('on');svg.style.display='none';document.getElementById('gLoad').hidden=true};
+  if(G3C.has(id))return put(G3C.get(id));
+  import('./guide3d.js').then(m=>m.renderGuide3D('body.glb',M,M.A,M.B,props,null,gik)).then(imgs=>{G3C.set(id,imgs);put(imgs)}).catch(()=>{if(n===G3N)document.getElementById('gLoad').hidden=true});
+}
+function closeGuide(){G3N++;document.getElementById('guide').classList.remove('on')}
 
 $('gX').onclick=closeGuide;
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeGuide()});

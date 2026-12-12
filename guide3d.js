@@ -1,0 +1,192 @@
+/* Pulse 3D exercise renderer.
+   Poses come from the same 2D pose data as the flat guide (hip, torso angle, hand and foot targets).
+   The rigged model is posed by aiming each limb bone at the joint positions solved with two-bone IK,
+   then two still images (start and finish) are rendered. */
+import * as THREE from 'three';
+import {GLTFLoader} from './lib/GLTFLoader.js';
+
+const FL=142; // 2D y of the ankle on the floor
+let CURLSIGN=-1;
+export function setCurlSign(v){CURLSIGN=v}
+let R3=null;
+
+async function setup(modelUrl){
+  if(R3)return R3;
+  const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});
+  renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
+  renderer.setPixelRatio(1);
+  const scene=new THREE.Scene();
+  scene.add(new THREE.HemisphereLight(0xfff4ea,0x2a2a38,1.5));
+  const key=new THREE.DirectionalLight(0xffffff,2.6);key.position.set(-4,5,3);scene.add(key);
+  const rim=new THREE.DirectionalLight(0x9fd8ff,1.4);rim.position.set(3,3,-4);scene.add(rim);
+  const gltf=await new GLTFLoader().loadAsync(modelUrl);
+  const inner=gltf.scene,pivot=new THREE.Group();pivot.add(inner);scene.add(pivot);
+  inner.traverse(o=>{if(o.isMesh){o.frustumCulled=false;const m=o.material;m.metalnessMap=null;m.metalness=.05;m.roughness=.62;m.needsUpdate=true}});
+  const B={};inner.traverse(o=>{if(o.isBone)B[o.name.replace(/_\d+$/,'')]=o});
+  const rest=new Map();inner.traverse(o=>{if(o.isBone)rest.set(o,o.quaternion.clone())});
+  inner.updateMatrixWorld(true);
+  const wp=n=>new THREE.Vector3().setFromMatrixPosition(B[n].matrixWorld);
+  const hipC=wp('DEF-thighL').add(wp('DEF-thighR')).multiplyScalar(.5);
+  const shC=wp('DEF-upper_armL').add(wp('DEF-upper_armR')).multiplyScalar(.5);
+  const L={th:wp('DEF-thighL').distanceTo(wp('DEF-shinL')),sh:wp('DEF-shinL').distanceTo(wp('DEF-footL')),
+    ua:wp('DEF-upper_armL').distanceTo(wp('DEF-forearmL')),fa:wp('DEF-forearmL').distanceTo(wp('DEF-handL'))+.075,ankle:wp('DEF-footL').y};
+  const s=(L.th+L.sh)/58;
+  const props=new THREE.Group();scene.add(props);
+  R3={renderer,scene,pivot,inner,B,rest,hipC,torso0:shC.clone().sub(hipC).normalize(),L,s,props};
+  return R3;
+}
+/* 2D design space -> world. Side view: 2D x -> world Z (forward), 2D y (down) -> world Y. Front view: 2D x -> world X. */
+function to3(p,front){const {s,L}=R3;const Y=(FL-p[1])*s+L.ankle;return front?new THREE.Vector3((p[0]-100)*s,Y,0):new THREE.Vector3(0,Y,(p[0]-100)*s)}
+function to2(v,front){const {s,L}=R3;return[(front?v.x:v.z)/s+100,FL-(v.y-L.ankle)/s]}
+const _q=new THREE.Quaternion(),_q2=new THREE.Quaternion(),_v=new THREE.Vector3(),_v2=new THREE.Vector3();
+function aim(bone,child,dir){
+  bone.updateWorldMatrix(true,false);child.updateWorldMatrix(false,false);
+  const a=_v.setFromMatrixPosition(bone.matrixWorld),b=_v2.setFromMatrixPosition(child.matrixWorld);
+  const cur=b.sub(a).normalize();
+  _q.setFromUnitVectors(cur,dir.clone().normalize());
+  const wq=bone.getWorldQuaternion(new THREE.Quaternion());
+  const nw=_q.multiply(wq);
+  const pq=bone.parent.getWorldQuaternion(_q2);
+  bone.quaternion.copy(pq.invert().multiply(nw));
+  bone.updateWorldMatrix(false,true);
+}
+function pose(mo,P,sg,gik,props){
+  const {B,rest,pivot,inner,hipC,torso0,L,s}=R3,front=!!mo.front,pk=mo.pk||{};
+  for(const [b,q] of rest)b.quaternion.copy(q);
+  inner.position.copy(hipC).multiplyScalar(-1);
+  const H3=to3(P.H,front);pivot.position.copy(H3);
+  if(front)pivot.quaternion.identity();
+  else{const t=P.t*Math.PI/180;pivot.quaternion.setFromUnitVectors(torso0,new THREE.Vector3(0,Math.sin(t),Math.cos(t)))}
+  pivot.updateMatrixWorld(true);
+  const wp=n=>new THREE.Vector3().setFromMatrixPosition(B[n].matrixWorld);
+  const dir3=(a,b)=>front?new THREE.Vector3(b[0]-a[0],a[1]-b[1],0):new THREE.Vector3(0,a[1]-b[1],b[0]-a[0]);
+  const J={};
+  if(!front){
+    for(const [side,tk,kk] of [['R','A','k'],['L','A2','k2']]){
+      const hip=to2(wp('DEF-thigh'+side)),tgt=P[tk]||P.A;
+      const [K,An]=gik(hip,tgt,L.th/s,L.sh/s,pk[kk]||pk.k||'f',kk+'3',sg);
+      const dk=dir3(hip,K),da=dir3(K,An);
+      aim(B['DEF-thigh'+side],B['DEF-thigh'+side+'001'],dk);aim(B['DEF-thigh'+side+'001'],B['DEF-shin'+side],dk);
+      aim(B['DEF-shin'+side],B['DEF-shin'+side+'001'],da);aim(B['DEF-shin'+side+'001'],B['DEF-foot'+side],da);
+      const fa=((P.fa||0)-30)*Math.PI/180;aim(B['DEF-foot'+side],B['DEF-toe'+side],new THREE.Vector3(0,Math.sin(fa),Math.cos(fa)));
+      J[tk]=wp('DEF-foot'+side);
+    }
+  }
+  const arms=front?[['L','W','er',1],['R','W2','el',-1]]:[['R','W','e',0],['L','W2','e2',0]];
+  for(const [side,tk,ek,mir] of arms){
+    const S=to2(wp('DEF-upper_arm'+side),front);let tgt=P[tk]||P.W;
+    if(front){const S0=[P.H[0]+13,P.H[1]-34],w=P.W,k=(L.ua+L.fa)/s/39;const v=[(w[0]-S0[0])*k*(mir||1),(w[1]-S0[1])*k];tgt=[S[0]+v[0],S[1]+v[1]]}
+    const [E,G]=gik(S,tgt,L.ua/s,L.fa/s,front?(mir>0?'f':'b'):(pk[ek]||pk.e||'d'),ek+'3',sg);
+    const de=dir3(S,E),dg=dir3(E,G);
+    aim(B['DEF-upper_arm'+side],B['DEF-upper_arm'+side+'001'],de);aim(B['DEF-upper_arm'+side+'001'],B['DEF-forearm'+side],de);
+    aim(B['DEF-forearm'+side],B['DEF-forearm'+side+'001'],dg);aim(B['DEF-forearm'+side+'001'],B['DEF-hand'+side],dg);
+    aim(B['DEF-hand'+side],B['ORG-palm02'+side],dg);
+    J[tk]=to3(G,front).setX(front?to3(G,front).x:wp('DEF-hand'+side).x);
+  }
+  if(props&&props.includes('narrow'))for(const side of ['R','L']){
+    const ua=B['DEF-upper_arm'+side],sh=wp('DEF-upper_arm'+side),hd=wp('DEF-hand'+side),fwd=new THREE.Vector3(0,0,1).applyQuaternion(pivot.quaternion).normalize();
+    const v=hd.clone().sub(sh),ang=Math.atan2(-hd.x*.85,v.length())*(side==='R'?-1:1);
+    const r=new THREE.Quaternion().setFromAxisAngle(fwd,Math.sign(v.y)<0?ang:-ang);
+    ua.updateWorldMatrix(true,false);const wq=ua.getWorldQuaternion(new THREE.Quaternion());const pq=ua.parent.getWorldQuaternion(new THREE.Quaternion());
+    ua.quaternion.copy(pq.invert().multiply(r.multiply(wq)));ua.updateWorldMatrix(false,true);
+  }
+  const curl=mo.grip!==undefined?mo.grip:1;
+  if(curl>0)for(const side of ['R','L']){
+    const ax=wp('ORG-palm04'+side).sub(wp('ORG-palm01'+side)).normalize();if(side==='L')ax.negate();
+    for(const f of ['f_index','f_middle','f_ring','f_pinky'])for(const k of ['01','02','03']){const b=B['DEF-'+f+k+side];if(!b)continue;
+      b.updateWorldMatrix(true,false);const wq=b.getWorldQuaternion(new THREE.Quaternion());const r=new THREE.Quaternion().setFromAxisAngle(ax,CURLSIGN*curl*(k==='01'?1.25:1.35));
+      const pq=b.parent.getWorldQuaternion(new THREE.Quaternion());b.quaternion.copy(pq.invert().multiply(r.multiply(wq)));b.updateWorldMatrix(false,true)}
+    for(const k of ['02','03']){const b=B['DEF-thumb'+k+side];if(!b)continue;b.updateWorldMatrix(true,false);const wq=b.getWorldQuaternion(new THREE.Quaternion());const r=new THREE.Quaternion().setFromAxisAngle(ax,CURLSIGN*curl*.6);const pq=b.parent.getWorldQuaternion(new THREE.Quaternion());b.quaternion.copy(pq.invert().multiply(r.multiply(wq)));b.updateWorldMatrix(false,true)}
+  }
+  J.S=wp('DEF-upper_armR').add(wp('DEF-upper_armL')).multiplyScalar(.5);
+  J.H=wp('DEF-thighR').add(wp('DEF-thighL')).multiplyScalar(.5);
+  J.head=wp('DEF-spine006');J.up=new THREE.Vector3(0,1,0).applyQuaternion(pivot.quaternion);
+  J.fwd=new THREE.Vector3(0,0,1).applyQuaternion(pivot.quaternion);
+  return J;
+}
+/* Equipment as simple 3D shapes, from the same prop tokens as the flat guide */
+const MAT={eq:new THREE.MeshStandardMaterial({color:0x6c6c78,roughness:.6}),pc:new THREE.MeshStandardMaterial({color:0xff8a3d,roughness:.45,metalness:.2}),
+  dark:new THREE.MeshStandardMaterial({color:0x34343c,roughness:.8}),band:new THREE.MeshStandardMaterial({color:0x3fe3cf,roughness:.5}),
+  bag:new THREE.MeshStandardMaterial({color:0xb0394e,roughness:.7}),steel:new THREE.MeshStandardMaterial({color:0xb9bcc6,roughness:.3,metalness:.8}),
+  floor:new THREE.MeshStandardMaterial({color:0x2b2b33,roughness:1})};
+function cyl(r,len,mat){return new THREE.Mesh(new THREE.CylinderGeometry(r,r,len,24),mat)}
+function rod(a,b,r,mat){const m=cyl(r,a.distanceTo(b),mat);m.position.copy(a).add(b).multiplyScalar(.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),b.clone().sub(a).normalize());return m}
+function box(x0,x1,y0,y1,z0,z1,mat){const m=new THREE.Mesh(new THREE.BoxGeometry(Math.abs(x1-x0),Math.abs(y1-y0),Math.abs(z1-z0)),mat);m.position.set((x0+x1)/2,(y0+y1)/2,(z0+z1)/2);return m}
+function buildProps(mo,P,props,J,nofloor){
+  const G=R3.props,{s}=R3,front=!!mo.front;G.clear();
+  const p3=(x,y)=>to3([x,y],front),Y=y=>p3(0,y).y,Z=x=>p3(x,0).z;
+  if(!mo.nofloor&&!nofloor){if(!MAT.fl){const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d'),g=x.createRadialGradient(128,128,10,128,128,128);g.addColorStop(0,'rgba(70,70,84,1)');g.addColorStop(.6,'rgba(52,52,62,.85)');g.addColorStop(1,'rgba(40,40,48,0)');x.fillStyle=g;x.fillRect(0,0,256,256);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;MAT.fl=new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false})}
+    const f=new THREE.Mesh(new THREE.CircleGeometry(1.25,48),MAT.fl);f.rotation.x=-Math.PI/2;f.position.set(0,0,J.H.z);f.userData.skip=1;G.add(f)}
+  const hands=(P.W2&&!front&&props.some(t=>/^(db|kb)@W$/.test(t))&&P.W2[1]>P.W[1]-60&&Math.hypot(P.W2[0]-P.W[0],P.W2[1]-P.W[1])>10?[J.W]:[J.W,J.W2]).filter(Boolean);
+  for(const tok of props){
+    const m=tok.match(/^(\w+)(?:@(\w+))?(?::([\d.,-]+))?$/);if(!m)continue;
+    const n=m[1],a=(m[3]||'').split(',').map(Number),at=m[2];
+    const pos=at==='Sb'?J.S.clone().addScaledVector(J.fwd,-.09).addScaledVector(J.up,.03):at==='H'?J.H.clone().addScaledVector(J.up,.12):null;
+    if(n==='bar'){const c=pos||hands[0].clone().add(hands[1]||hands[0]).multiplyScalar(.5);if(front)c.copy(hands[0]);
+      const ax=new THREE.Vector3(1,0,0);const g=new THREE.Group();g.add(rod(c.clone().addScaledVector(ax,-.95),c.clone().addScaledVector(ax,.95),.016,MAT.steel));
+      for(const sx of[-1,1]){const p=cyl(.2,.05,MAT.pc);p.position.copy(c).addScaledVector(ax,sx*.72);p.rotation.z=Math.PI/2;g.add(p)}G.add(g)}
+    else if(n==='lbar'){if(hands.length>1){const d=hands[1].clone().sub(hands[0]).normalize();G.add(rod(hands[0].clone().addScaledVector(d,-.22),hands[1].clone().addScaledVector(d,.22),.014,MAT.steel))}}
+    else if(n==='dbh'){const c=hands[0].clone().add(hands[1]||hands[0]).multiplyScalar(.5).add(new THREE.Vector3(0,.04,0));const ax=new THREE.Vector3(1,0,0);G.add(rod(c.clone().addScaledVector(ax,-.14),c.clone().addScaledVector(ax,.14),.017,MAT.steel));for(const sx of[-1,1]){const p=cyl(.065,.07,MAT.pc);p.position.copy(c).addScaledVector(ax,sx*.12);p.rotation.z=Math.PI/2;G.add(p)}}
+    else if(n==='kb1'){const c=hands[0].clone().add(hands[1]||hands[0]).multiplyScalar(.5);const b=new THREE.Mesh(new THREE.SphereGeometry(.1,24,16),MAT.pc);b.position.copy(c).add(new THREE.Vector3(0,-.12,0));G.add(b);const t=new THREE.Mesh(new THREE.TorusGeometry(.055,.014,8,20,Math.PI),MAT.pc);t.position.copy(c).add(new THREE.Vector3(0,-.07,0));G.add(t)}
+    else if(n==='db1'){const c=hands[0].clone().add(hands[1]||hands[0]).multiplyScalar(.5);const ax=new THREE.Vector3(0,1,0);G.add(rod(c.clone().addScaledVector(ax,-.1),c.clone().addScaledVector(ax,.1),.017,MAT.steel));for(const sy of[-1,1]){const p=cyl(.06,.06,MAT.pc);p.position.copy(c).addScaledVector(ax,sy*.1);G.add(p)}}
+    else if(n==='db'||n==='kb'||n==='handle'){
+      const list=at==='W1'?[J.W]:(front||!at||at==='W')?hands:[pos];
+      for(const h of list){if(!h)continue;
+        if(n==='db'){const ax=front?new THREE.Vector3(0,0,1):new THREE.Vector3(1,0,0);G.add(rod(h.clone().addScaledVector(ax,-.12),h.clone().addScaledVector(ax,.12),.017,MAT.steel));for(const sx of[-1,1]){const p=cyl(.055,.07,MAT.pc);p.position.copy(h).addScaledVector(ax,sx*.1);p.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),ax);G.add(p)}}
+        else if(n==='kb'){const b=new THREE.Mesh(new THREE.SphereGeometry(.1,24,16),MAT.pc);b.position.copy(h).add(new THREE.Vector3(0,-.12,0));G.add(b);const t=new THREE.Mesh(new THREE.TorusGeometry(.055,.014,8,20,Math.PI),MAT.pc);t.position.copy(h).add(new THREE.Vector3(0,-.07,0));t.rotation.y=Math.PI/2;G.add(t)}
+        else{const hh=a.length>1?p3(a[0],a[1]).setX(h.x):h;G.add(rod(hh.clone().add(new THREE.Vector3(-.07,0,0)),hh.clone().add(new THREE.Vector3(.07,0,0)),.02,MAT.pc))}
+      }}
+    else if(n==='cable'||n==='band'){const an=p3(a[0],a[1]);for(const h of(front?[hands[0]]:hands)){const e=an.clone();if(!front)e.x=h.x;G.add(rod(h,e,n==='band'?.008:.005,n==='band'?MAT.band:MAT.steel))}
+      if(n==='cable'){const pu=new THREE.Mesh(new THREE.SphereGeometry(.035,12,8),MAT.eq);pu.position.copy(an);G.add(pu)}}
+    else if(n==='bench'||n==='seat'){const w=n==='bench'?.16:.2;G.add(box(-w,w,Y(a[1])-.06,Y(a[1]),Z(a[0]),Z(a[2]),MAT.dark));for(const z of (n==='bench'?[Z(a[0])+.06,Z(a[2])-.06]:[(Z(a[0])+Z(a[2]))/2]))G.add(box(-.03,.03,0,Y(a[1])-.06,z-.03,z+.03,MAT.eq))}
+    else if(n==='dbars'){for(const h of hands){G.add(rod(new THREE.Vector3(h.x,Y(a[1]),Z(a[0])-.15),new THREE.Vector3(h.x,Y(a[1]),Z(a[2])+.15),.02,MAT.steel))}}
+    else if(n==='pbar'){G.add(rod(new THREE.Vector3(-.7,Y(a[1]),Z(100)),new THREE.Vector3(.7,Y(a[1]),Z(100)),.016,MAT.steel))}
+    else if(n==='table'){G.add(box(-.45,.45,Y(a[1])-.035,Y(a[1]),Z(a[0]),Z(a[2]),MAT.dark));for(const x of[-.4,.4])G.add(box(x-.02,x+.02,0,Y(a[1])-.035,Z(a[0]),Z(a[0])+.04,MAT.eq))}
+    else if(n==='rail'||n==='tread'){G.add(box(-.18,.18,0,.05,Z(n==='rail'?a[0]:54),Z(n==='rail'?a[2]:150),MAT.dark))}
+    else if(n==='door'){G.add(box(-.45,-.38,0,2.1,Z(a[0]),Z(a[0])+.08,MAT.eq));G.add(box(.38,.45,0,2.1,Z(a[0]),Z(a[0])+.08,MAT.eq))}
+    else if(n==='step'){G.add(box(-.3,.3,0,Y(a[1]),Z(a[0]),Z(a[2]),MAT.dark))}
+    else if(n==='bag'){const b=cyl(.17,1.05,MAT.bag);b.position.set(0,Y(57),Z(146));G.add(b);G.add(rod(new THREE.Vector3(0,Y(22),Z(146)),new THREE.Vector3(0,Y(0),Z(146)),.006,MAT.steel))}
+    else if(n==='pedal'){const t=new THREE.Mesh(new THREE.TorusGeometry(12*s,.012,8,32),MAT.eq);t.position.set(0,Y(a[1]),Z(a[0]));t.rotation.y=Math.PI/2;G.add(t);G.add(box(-.03,.03,0,Y(a[1]),Z(a[0])-.02,Z(a[0])+.02,MAT.eq))}
+    else if(n==='platform'){const A=J.A;const pl=box(-.25,.25,-.25,.25,0,.03,MAT.eq);pl.position.copy(A).addScaledVector(new THREE.Vector3(0,.3,.95).normalize(),.07);pl.rotation.x=-Math.PI/3.2;G.add(pl)}
+    else if(n==='backrest'){const a1=J.H.clone().addScaledVector(J.fwd,-.14).addScaledVector(J.up,-.08),a2=J.S.clone().addScaledVector(J.fwd,-.14).addScaledVector(J.up,.12);const r=rod(a1,a2,.1,MAT.dark);r.scale.set(2.2,1,.6);G.add(r)}
+    else if(n==='rope'){const h=hands,lo=J.H.y>R3.hipC.y+.05;const pts=[h[0],new THREE.Vector3(0,lo?-.05:J.head.y+.35,J.H.z+.1),h[1]||h[0]];const c=new THREE.CatmullRomCurve3([pts[0],new THREE.Vector3(pts[0].x*1.4,(pts[0].y+pts[1].y)/2,pts[1].z+.05),pts[1],new THREE.Vector3(pts[2].x*1.4,(pts[2].y+pts[1].y)/2,pts[1].z+.05),pts[2]]);G.add(new THREE.Mesh(new THREE.TubeGeometry(c,40,.006,6),MAT.band))}
+  }
+}
+function _unused(J){
+  const {B}=R3,b=new THREE.Box3();
+  for(const k in B){if(/^DEF-/.test(k))b.expandByPoint(new THREE.Vector3().setFromMatrixPosition(B[k].matrixWorld))}
+  b.expandByPoint(J.head.clone().addScaledVector(J.up,.16));
+  R3.props.updateMatrixWorld(true);
+  R3.props.traverse(o=>{if(o.isMesh&&!o.userData.skip){o.geometry.computeBoundingBox();const bb=o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld);bb.min.x=Math.max(bb.min.x,-.5);bb.max.x=Math.min(bb.max.x,.5);b.union(bb)}});
+  return b.expandByScalar(.08);
+}
+/* Render start and finish from a 3/4 side angle, same scale for both. Returns two PNG data URLs. */
+function pts(J){
+  const {B}=R3,p=[];
+  for(const k in B){if(/^DEF-/.test(k))p.push(new THREE.Vector3().setFromMatrixPosition(B[k].matrixWorld))}
+  p.push(J.head.clone().addScaledVector(J.up,.16));
+  R3.props.updateMatrixWorld(true);
+  R3.props.traverse(o=>{if(o.isMesh&&!o.userData.skip){o.geometry.computeBoundingBox();const b=o.geometry.boundingBox;for(const x of[b.min.x,b.max.x])for(const y of[b.min.y,b.max.y])for(const z of[b.min.z,b.max.z])p.push(new THREE.Vector3(x,y,z).applyMatrix4(o.matrixWorld))}});
+  return p;
+}
+export async function renderGuide3D(modelUrl,mo,A,Bp,props,sg,gik){
+  await setup(modelUrl);
+  const front=!!mo.front;
+  {const a={fixed:{},probe:[]},b={fixed:{},probe:[]};pose(mo,A,a,gik);pose(mo,Bp,b,gik);sg={fixed:{},probe:[]};for(const x of a.probe){const y=b.probe.find(q=>q.key===x.key);sg.fixed[x.key]=(y&&y.d<x.d)?y.sign:x.sign}}
+  const yaw=(front?20:62)*Math.PI/180,pitch=10*Math.PI/180;
+  const dir=new THREE.Vector3(front?Math.sin(yaw):-Math.sin(yaw),Math.sin(pitch),Math.cos(yaw)).normalize();
+  const cam=new THREE.OrthographicCamera(-1,1,1,-1,.1,60);cam.position.copy(dir).multiplyScalar(20);cam.lookAt(0,0,0);cam.updateMatrixWorld();
+  const inv=cam.matrixWorldInverse,shots=[];
+  for(const P of [A,Bp]){const J=pose(mo,P,sg,gik,props);buildProps(mo,P,props,J);
+    const b=new THREE.Box3();for(const p of pts(J))b.expandByPoint(p.clone().applyMatrix4(inv));shots.push({P,b})}
+  let span=0;for(const s of shots){const z=s.b.getSize(new THREE.Vector3());span=Math.max(span,z.x,z.y)}
+  span+=.25;const out=[],px=560;
+  for(const sh of shots){
+    const J=pose(mo,sh.P,sg,gik,props);buildProps(mo,sh.P,props,J);
+    const c=sh.b.getCenter(new THREE.Vector3()),h=span/2;
+    cam.left=c.x-h;cam.right=c.x+h;cam.top=c.y+h;cam.bottom=c.y-h;cam.updateProjectionMatrix();
+    R3.renderer.setSize(px,px,false);R3.renderer.setClearColor(0x000000,0);
+    R3.renderer.render(R3.scene,cam);out.push(R3.renderer.domElement.toDataURL('image/png'));
+  }
+  return out;
+}
