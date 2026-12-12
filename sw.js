@@ -1,5 +1,5 @@
 // Network first, so new versions arrive as soon as you're online; everything (incl. the 3D model) is cached so the app works offline.
-const CACHE='pulse-v17';
+const CACHE='pulse-v18';
 const FILES=['./','index.html','manifest.json','icon-192.png','icon-512.png','guide3d.js','lib/three.module.js','lib/GLTFLoader.js','lib/BufferGeometryUtils.js','body.glb','musclemap.png'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)))});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n!==CACHE).map(n=>caches.delete(n)))).then(()=>self.clients.claim())));
