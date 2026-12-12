@@ -53,8 +53,10 @@ const _q=new THREE.Quaternion(),_q2=new THREE.Quaternion(),_v=new THREE.Vector3(
 function aim(bone,child,dir){
   bone.updateWorldMatrix(true,false);child.updateWorldMatrix(false,false);
   const a=_v.setFromMatrixPosition(bone.matrixWorld),b=_v2.setFromMatrixPosition(child.matrixWorld);
-  const cur=b.sub(a).normalize();
-  _q.setFromUnitVectors(cur,dir.clone().normalize());
+  const cur=b.sub(a).normalize(),d=dir.clone().normalize();
+  if(cur.dot(d)<-.15){/* near-opposite: swing through the side so the limb never twists */
+    const mid=new THREE.Vector3(a.x>=0?1:-1,0,0);const q1=new THREE.Quaternion().setFromUnitVectors(cur,mid);_q.setFromUnitVectors(mid,d).multiply(q1)}
+  else _q.setFromUnitVectors(cur,d);
   const wq=bone.getWorldQuaternion(new THREE.Quaternion());
   const nw=_q.multiply(wq);
   const pq=bone.parent.getWorldQuaternion(_q2);
