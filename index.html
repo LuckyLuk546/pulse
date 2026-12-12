@@ -294,7 +294,9 @@ header>div{max-width:520px;margin:0 auto;display:flex;justify-content:space-betw
 .glg{display:grid;gap:6px;margin-top:12px;font-size:15px}
 .glg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px;vertical-align:-1px}
 #gSteps{margin:14px 0 0;padding-left:22px;display:grid;gap:8px}
-.gwrap{position:relative}.gload{position:absolute;right:10px;bottom:8px;font-size:12px;color:var(--mute)}
+.gwrap{position:relative}.gwrap.loading{aspect-ratio:1/1;background:var(--card);border-radius:18px;margin-top:12px}.gload{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}.gload[hidden]{display:none}
+.gspin{display:block;width:38px;height:38px;border-radius:50%;border:3px solid rgba(255,255,255,.12);border-top-color:#ff3344;animation:gsp .8s linear infinite}@keyframes gsp{to{transform:rotate(360deg)}}
+.gmload{height:240px;display:flex;align-items:center;justify-content:center}
 #g3d{display:none;background:var(--card);border-radius:18px;margin-top:12px;overflow:hidden;width:100%}
 .g3host{width:100%;aspect-ratio:1/1}
 .g3bar{display:flex;align-items:center;gap:8px;padding:6px 8px 8px}.g3bar span{flex:1;text-align:center;font-size:12px;color:var(--mute)}.g3bar button{width:40px;min-height:36px;padding:0;font-size:15px}
@@ -303,7 +305,7 @@ header>div{max-width:520px;margin:0 auto;display:flex;justify-content:space-betw
 </style>
 <div id="guide" class="ov" role="dialog" aria-label="Exercise guide"><div class="box gbox">
   <div class="gh"><h2 id="gTitle"></h2><button id="gX" aria-label="Close">×</button></div>
-  <div class="gwrap"><svg id="gFig" class="gfig" viewBox="0 0 200 150" role="img" aria-label="Start and finish position"></svg><span id="gLoad" class="gload" hidden>Loading 3D…</span></div>
+  <div class="gwrap"><svg id="gFig" class="gfig" viewBox="0 0 200 150" role="img" aria-label="Start and finish position"></svg><div id="gLoad" class="gload" hidden role="status" aria-label="Loading"><i class="gspin"></i></div></div>
   <div id="g3d"></div>
   <div class="gbody" id="gBody"></div>
   <div class="glg" id="gLegend"></div>
@@ -971,7 +973,7 @@ function openGuide(id){
   const allProps=[...(mo.props||[]),...props];
   const item=(typeof PROG==='function'?PROG():[]).find(e=>e.id===id);
   document.getElementById('gTitle').textContent=item?item.name:key;
-  document.getElementById('gBody').innerHTML=gbody(main,also);
+  const gb2=gbody(main,also);document.getElementById('gBody').innerHTML=['Front','Back'].map(c=>`<figure><div class="gmload"><i class="gspin"></i></div><figcaption>${c}</figcaption></figure>`).join('');
   document.getElementById('gLegend').innerHTML=`<span><i style="background:#ff3344"></i>Main: ${main.map(m=>MUS[m]).join(', ')}</span>`+(also.length?`<span><i style="background:#ff9a1f"></i>Also: ${also.map(m=>MUS[m]).join(', ')}</span>`:'');
   document.getElementById('gDesc').textContent=GDESC[key]||'';
   document.getElementById('gSteps').innerHTML=steps.map(s=>`<li>${s}</li>`).join('');
@@ -988,22 +990,24 @@ function openGuide(id){
   svg.insertAdjacentHTML('afterbegin',fl(a.x,a.width)+fl(b.x+dx,b.width));
   svg.insertAdjacentHTML('beforeend',lab(a.x,id.startsWith('c-')?'POSITION 1':'1 · START')+lab(b.x+dx,id.startsWith('c-')?'POSITION 2':'2 · FINISH')+`<path d="M${gf(ax-7)} ${gf(ay)}h12m-4 -4l4 4l-4 4" stroke="#ff5c72" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`);
   svg.setAttribute('viewBox',`${gf(a.x-pad)} ${gf(top)} ${gf(W)} ${gf(bot-top)}`);
-  show3D(id,M,allProps,main,also);
+  show3D(id,M,allProps,main,also,gb2);
 
 }
 /* 3D version: live animated model you can rotate; the flat drawing stays as placeholder and fallback */
 let G3V=null,G3N=0;
-function show3D(id,M,props,main,also){
-  const box=document.getElementById('g3d'),svg=document.getElementById('gFig'),n=++G3N;
+function show3D(id,M,props,main,also,flat){
+  const box=document.getElementById('g3d'),svg=document.getElementById('gFig'),wrap=svg.parentNode,ld=document.getElementById('gLoad'),n=++G3N;
   if(G3V){G3V.stop();G3V=null}
-  box.classList.remove('on');svg.style.display='';document.getElementById('gLoad').hidden=false;
+  /* loading circle until the 3D model is ready; the flat drawings only appear if 3D fails */
+  box.classList.remove('on');svg.style.display='none';wrap.classList.add('loading');ld.hidden=false;
+  const fallback=()=>{if(n!==G3N)return;box.classList.remove('on');box.style.visibility='';box.style.position='';svg.style.display='';wrap.classList.remove('loading');ld.hidden=true;document.getElementById('gBody').innerHTML=flat};
   box.innerHTML='<div class="g3host"></div><div class="g3bar"><button type="button" id="g3p" aria-label="Pause">❚❚</button><span>Drag to rotate · pinch to zoom</span><button type="button" id="g3r" aria-label="Reset view">⟲</button></div>';
   box.classList.add('on');box.style.visibility='hidden';box.style.position='absolute';
-  import('./guide3d.js').then(m=>m.renderMuscles('body.glb',main||[],also||[]).then(im=>{if(n!==G3N)return;const f=document.querySelectorAll('#gBody figure');im.forEach((u,i)=>{if(f[i])f[i].innerHTML=`<img src="${u}" alt="">`+f[i].querySelector('figcaption').outerHTML})},()=>{}).then(()=>m)).then(m=>m.startViewer(box.querySelector('.g3host'),'body.glb',M,props,gik,gpose)).then(v=>{
-    if(n!==G3N){v.stop();return}G3V=v;box.style.visibility='';box.style.position='';svg.style.display='none';document.getElementById('gLoad').hidden=true;
+  import('./guide3d.js').then(m=>m.renderMuscles('body.glb',main||[],also||[]).then(im=>{if(n!==G3N)return;const f=document.querySelectorAll('#gBody figure');im.forEach((u,i)=>{if(f[i])f[i].innerHTML=`<img src="${u}" alt="">`+f[i].querySelector('figcaption').outerHTML})},()=>{if(n===G3N)document.getElementById('gBody').innerHTML=flat}).then(()=>m)).then(m=>m.startViewer(box.querySelector('.g3host'),'body.glb',M,props,gik,gpose)).then(v=>{
+    if(n!==G3N){v.stop();return}G3V=v;box.style.visibility='';box.style.position='';wrap.classList.remove('loading');ld.hidden=true;
     const pb=document.getElementById('g3p');pb.onclick=()=>{const p=v.pause();pb.textContent=p?'▶':'❚❚';pb.setAttribute('aria-label',p?'Play':'Pause')};
     document.getElementById('g3r').onclick=()=>v.reset();
-  }).catch(()=>{if(n===G3N){box.classList.remove('on');box.style.visibility='';box.style.position='';document.getElementById('gLoad').hidden=true}});
+  }).catch(fallback);
 }
 function closeGuide(){G3N++;if(G3V){G3V.stop();G3V=null}document.getElementById('guide').classList.remove('on')}
 
