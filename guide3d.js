@@ -101,7 +101,10 @@ function pose(mo,P,sg,gik,props){
       const dk=dir3(hip,K),da=dir3(K,An);
       aim(B['DEF-thigh'+side],B['DEF-thigh'+side+'001'],dk);aim(B['DEF-thigh'+side+'001'],B['DEF-shin'+side],dk);
       aim(B['DEF-shin'+side],B['DEF-shin'+side+'001'],da);aim(B['DEF-shin'+side+'001'],B['DEF-foot'+side],da);
-      const fa=((P.fa||0)-30)*Math.PI/180;aim(B['DEF-foot'+side],B['DEF-toe'+side],new THREE.Vector3(0,Math.sin(fa),Math.cos(fa)));
+      const fv=(side==='L'&&P.fa2!==undefined)?P.fa2:(P.fa||0);
+      if(mo.frel){/* foot angle relative to the shin: 0 = right angle at the ankle, positive = toes pointed */
+        const sz=da.z,sy=da.y,l=Math.hypot(sz,sy)||1,a=-sy/l,b=sz/l,th=fv*Math.PI/180;aim(B['DEF-foot'+side],B['DEF-toe'+side],new THREE.Vector3(0,-a*Math.sin(th)+b*Math.cos(th),a*Math.cos(th)+b*Math.sin(th)))}
+      else{const fa=(fv-30)*Math.PI/180;aim(B['DEF-foot'+side],B['DEF-toe'+side],new THREE.Vector3(0,Math.sin(fa),Math.cos(fa)))}
       J[tk]=wp('DEF-foot'+side);
     }
   }
@@ -129,6 +132,13 @@ function pose(mo,P,sg,gik,props){
     ua.updateWorldMatrix(true,false);const wq=ua.getWorldQuaternion(new THREE.Quaternion());const pq=ua.parent.getWorldQuaternion(new THREE.Quaternion());
     ua.quaternion.copy(pq.invert().multiply(r.multiply(wq)));ua.updateWorldMatrix(false,true);
   }
+  if(mo.palm==='in'&&!front)for(const side of ['R','L']){/* palms facing the body, thumbs up (running) */
+    const h=B['DEF-hand'+side];h.updateWorldMatrix(true,true);const ax=wp('ORG-palm02'+side).sub(wp('DEF-hand'+side)).normalize();
+    const k=wp('ORG-palm04'+side).sub(wp('ORG-palm01'+side));k.addScaledVector(ax,-k.dot(ax)).normalize();
+    const T=new THREE.Vector3(0,-1,0);T.addScaledVector(ax,-T.dot(ax));if(T.lengthSq()<1e-4)continue;T.normalize();
+    const ang=Math.atan2(new THREE.Vector3().crossVectors(k,T).dot(ax),k.dot(T));
+    const rot=(b,a)=>{b.updateWorldMatrix(true,false);const r=new THREE.Quaternion().setFromAxisAngle(ax,a);const wq=b.getWorldQuaternion(new THREE.Quaternion());const pq=b.parent.getWorldQuaternion(new THREE.Quaternion());b.quaternion.copy(pq.invert().multiply(r.multiply(wq)));b.updateWorldMatrix(false,true)};
+    const tw=B['DEF-forearm'+side+'001'];if(tw){rot(tw,ang*.6);rot(h,ang*.4)}else rot(h,ang)}
   const barGrip=!front&&props&&props.some(t=>/^(bar|pbar|lbar)(@W)?(:|$)/.test(t));
   if(barGrip)for(const side of ['R','L']){/* turn each hand so its knuckles line up with the bar */
     const h=B['DEF-hand'+side];h.updateWorldMatrix(true,true);const ax=wp('ORG-palm02'+side).sub(wp('DEF-hand'+side)).normalize();
@@ -251,6 +261,9 @@ export function timeline(mo,gpose){
   return function poseAt(t){
     if(mo.cycle){const ph=t/T*2*Math.PI,c=mo.cycle.c,rr=mo.cycle.r;const P=Object.assign({},A);P.A=[c[0]+rr*Math.cos(ph),c[1]+rr*Math.sin(ph)];P.A2=[c[0]-rr*Math.cos(ph),c[1]-rr*Math.sin(ph)];return{P}}
     if(mo.rope){const ph=(t/T)%1,th=ph*2*Math.PI;const e=(1-Math.cos(th))/2;return{P:gpose(A,Bp,e,front),ropeA:th}}
+    if(K&&mo.Ks){const n=K.length,u=((t/T)%n+n)%n,i=Math.floor(u),f=u-i,q=[K[(i-1+n)%n],K[i],K[(i+1)%n],K[(i+2)%n]];
+      const cr=(a,b,c,d)=>.5*((2*b)+(-a+c)*f+(2*a-5*b+4*c-d)*f*f+(-a+3*b-3*c+d)*f*f*f);const o={};
+      for(const k in q[1]){const v=q.map(x=>x[k]);o[k]=Array.isArray(v[1])?v[1].map((_,j)=>cr(v[0][j],v[1][j],v[2][j],v[3][j])):cr(...v)}return{P:o}}
     if(K&&mo.Kg){const g=mo.Kg,n=g.length,u=((t/T)%n+n)%n,i=Math.floor(u),f=u-i,hold=.15,e=f<hold?0:ease((f-hold)/(1-hold)),keys=g[i],m=keys.length-1,sv=e*m,j=Math.min(m-1,Math.floor(sv));return{P:gpose(K[keys[j]],K[keys[j+1]],sv-j,front)}}
     if(K){const n=K.length,u=(t/T)%n,i=Math.floor(u),f=u-i,hold=.18,e=f<hold?0:ease((f-hold)/(1-hold));return{P:gpose(K[i],K[(i+1)%n],e,front)}}
     const u=(t/T)%1;
