@@ -103,6 +103,7 @@ header>div{max-width:520px;margin:0 auto;display:flex;justify-content:space-betw
 .top .tt{flex:1}
 .top .cnt{font-size:20px;font-weight:800}
 .ex{display:flex;align-items:center;gap:12px}
+.gear .cog{width:26px;height:26px;stroke-width:1.9;transition:transform .5s cubic-bezier(.2,.8,.2,1)}.gear:active .cog{transform:rotate(45deg)}
 .exc[data-cg]{cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .14s ease}.exc[data-cg]:active:not(:has(button:active)){transform:scale(.985)}
 .ex .nm{flex:1}
 .ex .nm b{display:block}
@@ -124,14 +125,14 @@ header>div{max-width:520px;margin:0 auto;display:flex;justify-content:space-betw
 #rbFill{height:4px;background:var(--car);margin-top:8px;max-width:520px;margin-inline:auto}
 </style>
 <section class="view" id="v-strength">
-  <div class="top"><a href="#home" aria-label="Back">‹</a><div class="tt"><h2 style="color:var(--str)">Strength</h2><small id="sTitle"></small></div><span class="cnt" id="sCnt"></span><button class="gear" data-eq="s" aria-label="Equipment settings"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button></div>
+  <div class="top"><a href="#home" aria-label="Back">‹</a><div class="tt"><h2 style="color:var(--str)">Strength</h2><small id="sTitle"></small></div><span class="cnt" id="sCnt"></span><button class="gear" data-eq="s" aria-label="Equipment settings"><svg class="i cog" viewBox="0 0 24 24"><path d="M19.45 9.69 L22.05 10.27 L22.05 13.73 L19.45 14.31 L18.90 15.64 L20.33 17.89 L17.89 20.33 L15.64 18.90 L14.31 19.45 L13.73 22.05 L10.27 22.05 L9.69 19.45 L8.36 18.90 L6.11 20.33 L3.67 17.89 L5.10 15.64 L4.55 14.31 L1.95 13.73 L1.95 10.27 L4.55 9.69 L5.10 8.36 L3.67 6.11 L6.11 3.67 L8.36 5.10 L9.69 4.55 L10.27 1.95 L13.73 1.95 L14.31 4.55 L15.64 5.10 L17.89 3.67 L20.33 6.11 L18.90 8.36Z"/><circle cx="12" cy="12" r="3.2"/></svg></button></div>
   <div id="sLock"></div>
   <div id="sList"></div>
   <div class="card"><label for="restH"><b>Rest window after a completed session</b> <small>(hours)</small></label><input id="restH" type="number" min="1" max="96" inputmode="numeric"></div>
 </section>
 
 <section class="view" id="v-cardio">
-  <div class="top"><a href="#home" aria-label="Back">‹</a><div class="tt"><h2 style="color:var(--car)">Cardio</h2><small id="cTitle"></small></div><span class="cnt" id="cCnt"></span><button class="gear" data-eq="c" aria-label="Equipment settings"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button></div>
+  <div class="top"><a href="#home" aria-label="Back">‹</a><div class="tt"><h2 style="color:var(--car)">Cardio</h2><small id="cTitle"></small></div><span class="cnt" id="cCnt"></span><button class="gear" data-eq="c" aria-label="Equipment settings"><svg class="i cog" viewBox="0 0 24 24"><path d="M19.45 9.69 L22.05 10.27 L22.05 13.73 L19.45 14.31 L18.90 15.64 L20.33 17.89 L17.89 20.33 L15.64 18.90 L14.31 19.45 L13.73 22.05 L10.27 22.05 L9.69 19.45 L8.36 18.90 L6.11 20.33 L3.67 17.89 L5.10 15.64 L4.55 14.31 L1.95 13.73 L1.95 10.27 L4.55 9.69 L5.10 8.36 L3.67 6.11 L6.11 3.67 L8.36 5.10 L9.69 4.55 L10.27 1.95 L13.73 1.95 L14.31 4.55 L15.64 5.10 L17.89 3.67 L20.33 6.11 L18.90 8.36Z"/><circle cx="12" cy="12" r="3.2"/></svg></button></div>
   <div id="cLock"></div>
   <div id="cList"></div>
 </section>
