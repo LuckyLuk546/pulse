@@ -29,7 +29,7 @@ async function setup(modelUrl){
       .replace('#include <map_fragment>',`#include <map_fragment>
       if(uHiOn>.5){float id=floor(texture2D(uMM,vMapUv).r*255.+.5);float h=0.;for(int i=1;i<16;i++){if(abs(id-float(i))<.5)h=uHi[i];}
         float g=dot(diffuseColor.rgb,vec3(.3,.59,.11));vec3 grey=vec3(.09+g*.2);
-        if(h>1.5)diffuseColor.rgb=vec3(.32,.035,.045)*(.8+g*.3);
+        if(h>1.5)diffuseColor.rgb=vec3(1.,.36,.02)*(.85+g*.2);
         else if(h>.5)diffuseColor.rgb=vec3(.9,.012,.03)*(.85+g*.2);
         else diffuseColor.rgb=grey;}`)}}
     m.needsUpdate=true}});
