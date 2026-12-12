@@ -63,6 +63,25 @@ function aim(bone,child,dir){
   bone.quaternion.copy(pq.invert().multiply(nw));
   bone.updateWorldMatrix(false,true);
 }
+const _HX=new THREE.Vector3(-1,0,0);
+/* Elbow hinge: the real bend axis when the elbow is bent; for a straight arm the upper arm rolls outward as it rises,
+   so overhead the biceps face forward like a real hang or press. */
+function armHinge(de,dg,side){
+  const u=de.clone().normalize(),f=dg.clone().normalize(),c=new THREE.Vector3().crossVectors(u,f),cl=c.length();
+  const e=u.y,th=Math.PI*Math.min(1,Math.max(0,(e+.1)/.9))*(side==='R'?ROLLS:-ROLLS);
+  const d=_HX.clone().applyAxisAngle(u,0);d.addScaledVector(u,-d.dot(u)).normalize().applyAxisAngle(u,th);
+  if(cl<.08)return d;c.normalize();
+  const w=Math.min(1,(cl-.08)/.25);if(d.dot(c)<0&&w<1){return w>.5?c:d}
+  return d.multiplyScalar(1-w).addScaledVector(c,w).normalize();
+}
+let ROLLS=1;export function setRoll(v){ROLLS=v}
+function aimH(bone,dir,H){
+  const HX=H||_HX;const z=dir.clone().normalize().negate(),x=HX.clone().addScaledVector(z,-HX.dot(z));
+  if(x.lengthSq()<1e-4)x.set(0,0,1).addScaledVector(z,-z.z);x.normalize();const y=new THREE.Vector3().crossVectors(z,x);
+  const wq=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,y,z));
+  bone.parent.updateWorldMatrix(true,false);const pq=bone.parent.getWorldQuaternion(new THREE.Quaternion());
+  bone.quaternion.copy(pq.invert().multiply(wq));bone.updateWorldMatrix(false,true);
+}
 function pose(mo,P,sg,gik,props){
   const {B,rest,pivot,inner,hipC,torso0,L,s}=R3,front=!!mo.front,pk=mo.pk||{};
   for(const [b,q] of rest)b.quaternion.copy(q);
@@ -91,8 +110,11 @@ function pose(mo,P,sg,gik,props){
     if(front){const S0=[P.H[0]+13,P.H[1]-34],w=P.W,k=(L.ua+L.fa)/s/39;const v=[(w[0]-S0[0])*k*(mir||1),(w[1]-S0[1])*k];tgt=[S[0]+v[0],S[1]+v[1]]}
     const [E,G]=gik(S,tgt,L.ua/s,L.fa/s,front?(mir>0?'f':'b'):(pk[ek]||pk.e||'d'),ek+'3',sg);
     const de=dir3(S,E),dg=dir3(E,G);
-    aim(B['DEF-upper_arm'+side],B['DEF-upper_arm'+side+'001'],de);aim(B['DEF-upper_arm'+side+'001'],B['DEF-forearm'+side],de);
-    aim(B['DEF-forearm'+side],B['DEF-forearm'+side+'001'],dg);aim(B['DEF-forearm'+side+'001'],B['DEF-hand'+side],dg);
+    if(front){aim(B['DEF-upper_arm'+side],B['DEF-upper_arm'+side+'001'],de);aim(B['DEF-upper_arm'+side+'001'],B['DEF-forearm'+side],de);
+      aim(B['DEF-forearm'+side],B['DEF-forearm'+side+'001'],dg);aim(B['DEF-forearm'+side+'001'],B['DEF-hand'+side],dg)}
+    else{/* side view: the elbow hinge stays on the body's left-right axis, so the arm never rolls or twists */
+      const h=armHinge(de,dg,side);
+      for(const n of ['DEF-upper_arm'+side,'DEF-upper_arm'+side+'001'])aimH(B[n],de,h);for(const n of ['DEF-forearm'+side,'DEF-forearm'+side+'001'])aimH(B[n],dg,h)}
     aim(B['DEF-hand'+side],B['ORG-palm02'+side],dg);
     J[tk]=to3(G,front).setX(front?to3(G,front).x:wp('DEF-hand'+side).x);
   }
