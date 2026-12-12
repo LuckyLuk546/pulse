@@ -275,7 +275,7 @@ const MID={chest:[1],shoulders:[2],triceps:[3],biceps:[4],forearms:[5],abs:[6],o
 export async function renderMuscles(modelUrl,main,also){
   await setup(modelUrl);const {HU,renderer:r,pivot,inner,rest,props,scene,B}=R3;if(!HU.uMM.value)throw new Error('no map');
   const saved=new Map();for(const [b] of rest){saved.set(b,b.quaternion.clone());b.quaternion.copy(rest.get(b))}
-  const pq=pivot.quaternion.clone(),pp=pivot.position.clone();pivot.quaternion.identity();pivot.position.set(0,0,0);props.visible=false;
+  const pq=pivot.quaternion.clone(),pp=pivot.position.clone(),ip=inner.position.clone();pivot.quaternion.identity();pivot.position.set(0,0,0);inner.position.set(0,0,0);props.visible=false;
   const hi=new Array(16).fill(0);for(const m of also)for(const i of MID[m]||[])hi[i]=2;for(const m of main)for(const i of MID[m]||[])hi[i]=1;
   HU.uHi.value=hi;HU.uHiOn.value=1;
   const cl=new THREE.DirectionalLight(0xffffff,1.6);scene.add(cl);
@@ -284,6 +284,6 @@ export async function renderMuscles(modelUrl,main,also){
   inner.updateMatrixWorld(true);const out=[];
   for(const yaw of [0,Math.PI]){cam.position.set(Math.sin(yaw)*8,.99,Math.cos(yaw)*8);cam.lookAt(0,.99,0);cl.position.copy(cam.position).add(new THREE.Vector3(-2,3,0));
     r.setClearColor(0x000000,0);r.render(scene,cam);out.push(r.domElement.toDataURL('image/png'))}
-  scene.remove(cl);HU.uHiOn.value=0;props.visible=true;pivot.quaternion.copy(pq);pivot.position.copy(pp);for(const [b,q] of saved)b.quaternion.copy(q);
+  scene.remove(cl);HU.uHiOn.value=0;props.visible=true;pivot.quaternion.copy(pq);pivot.position.copy(pp);inner.position.copy(ip);for(const [b,q] of saved)b.quaternion.copy(q);
   return out;
 }
