@@ -126,7 +126,19 @@ header>div{max-width:520px;margin:0 auto;display:flex;justify-content:space-betw
 .kring .mid{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
 #kKcal{font-size:38px;font-weight:800;color:var(--nut)}
 .bar{height:12px;background:var(--line);border-radius:8px;overflow:hidden;margin:6px 0 10px}
-.bar i{display:block;height:100%;background:var(--nut)}
+.bar i{display:block;height:100%;background:var(--nut);transition:width .7s cubic-bezier(.2,.8,.2,1)}
+#nRing{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.nmore{display:grid;grid-template-rows:0fr;transition:grid-template-rows .45s cubic-bezier(.2,.8,.2,1)}
+.nmore>div{overflow:hidden;min-height:0}
+#nCard.open .nmore{grid-template-rows:1fr}
+.nmore .row2{opacity:0;transform:translateY(-8px);transition:opacity .35s,transform .35s}
+#nCard.open .nmore .row2{opacity:1;transform:none}
+#nCard.open .nmore .row2:nth-child(2){transition-delay:.06s}#nCard.open .nmore .row2:nth-child(3){transition-delay:.12s}#nCard.open .nmore .row2:nth-child(4){transition-delay:.18s}#nCard.open .nmore .row2:nth-child(5){transition-delay:.24s}
+.nmore .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0 6px}
+.nmore .stats div{background:var(--bg);border-radius:12px;padding:10px;text-align:center}.nmore .stats b{display:block;font-size:20px;color:var(--nut)}
+.nexp{display:block;margin:2px auto -6px;background:transparent;color:var(--nut);padding:4px 18px}
+.nexp svg{transition:transform .4s cubic-bezier(.2,.8,.2,1);width:26px;height:26px}
+#nCard.open .nexp svg{transform:rotate(180deg)}
 .f3{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;margin-top:10px}
 .f3 label,.pf label{font-size:13px;color:var(--mute)}
 .f3 .go{background:var(--nut)}
@@ -139,10 +151,12 @@ header>div{max-width:520px;margin:0 auto;display:flex;justify-content:space-betw
 </style>
 <section class="view" id="v-nutrition">
   <div class="top"><a href="#home" aria-label="Back">‹</a><div class="tt"><h2 style="color:var(--nut)">Nutrition</h2><small id="nTitle"></small></div></div>
-  <div class="card">
-    <div class="kring"><svg class="ring" viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="52" stroke-width="10"/><circle class="fg" id="kRing" cx="60" cy="60" r="52" stroke-width="10" stroke="var(--nut)" stroke-dasharray="326.7" stroke-dashoffset="326.7"/></svg>
+  <div class="card" id="nCard">
+    <div class="kring" id="nRing" role="button" tabindex="0" aria-controls="nMore" aria-expanded="false" aria-label="Show all of today's nutrition"><svg class="ring" viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="52" stroke-width="10"/><circle class="fg" id="kRing" cx="60" cy="60" r="52" stroke-width="10" stroke="var(--nut)" stroke-dasharray="326.7" stroke-dashoffset="326.7"/></svg>
       <div class="mid"><div id="kKcal">0</div><small id="kGoal"></small></div></div>
     <div id="macros"></div>
+    <div class="nmore" id="nMore"><div><div id="nMoreIn"></div></div></div>
+    <button type="button" class="nexp" id="nExp" aria-controls="nMore" aria-expanded="false" aria-label="Show more"><svg class="i" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
   </div>
   <style>
   #aiCard{display:none;border:2px solid var(--nut)}
@@ -581,12 +595,21 @@ function renderCardio(){
   $('cList').innerHTML=PROG().filter(e=>e.t==='c').map(e=>`<div class="card exc"><button class="q" data-guide="${e.id}" aria-label="How to do ${esc(e.name)}">?</button><div class="ex ${isDone(e)?'done':''}"><div class="nm"><b>${esc(e.name)}</b><small>${e.n>1?`${e.w} s work / ${e.r} s rest × ${e.n}`:Math.round(e.w/60)+' min'}</small></div>
     <button class="go" data-start="${e.id}">Start</button><button class="chk ${isDone(e)?'on':''}" data-done="${e.id}" aria-label="Mark as done">✓</button></div></div>`).join('');
 }
+function toggleNut(){D.nOpen=!D.nOpen;save();$('nCard').classList.toggle('open',D.nOpen);for(const id of ['nRing','nExp'])$(id).setAttribute('aria-expanded',D.nOpen);
+  const bars=$('nMoreIn').querySelectorAll('.bar i');requestAnimationFrame(()=>bars.forEach((b,i)=>{b.style.transitionDelay=D.nOpen?(.15+i*.08)+'s':'0s';b.style.width=(D.nOpen?b.dataset.w:0)+'%'}))}
+$('nRing').onclick=$('nExp').onclick=toggleNut;$('nRing').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggleNut()}};
 function renderNutrition(){renderQuick();
   const r=calc(),m=todayMeals(),kc=sum(m,'kcal'),pr=sum(m,'prot');
   $('nTitle').textContent=D.profile.goal==='muscle'?'Lean bulk targets':'Cut targets';
   $('kKcal').textContent=fmt(kc);$('kGoal').textContent='of '+fmt(r.kcal)+' kcal';$('kRing').style.strokeDashoffset=ringOff(kc/r.kcal);
-  $('macros').innerHTML=`<b>Protein</b> <small>${pr} / ${r.prot} g</small><div class="bar"><i style="width:${Math.min(100,pr/r.prot*100)}%"></i></div>
-    <small>Daily guide: fat about ${r.fat} g · carbs about ${r.carbs} g</small>`;
+  const open=!!D.nOpen,cb=sum(m,'carbs'),ft=sum(m,'fat'),w=(a,b)=>open?Math.min(100,b?a/b*100:0):0,left=r.kcal-kc;
+  $('macros').innerHTML=`<b>Protein</b> <small>${pr} / ${r.prot} g</small><div class="bar"><i style="width:${Math.min(100,pr/r.prot*100)}%"></i></div>`;
+  $('nMoreIn').innerHTML=`<div class="row2"><b>Carbs</b> <small>${cb} / ${r.carbs} g</small><div class="bar"><i data-w="${Math.min(100,cb/r.carbs*100)}" style="width:${w(cb,r.carbs)}%"></i></div></div>
+    <div class="row2"><b>Fat</b> <small>${ft} / ${r.fat} g</small><div class="bar"><i data-w="${Math.min(100,ft/r.fat*100)}" style="width:${w(ft,r.fat)}%"></i></div></div>
+    <div class="row2"><b>Calories</b> <small>${fmt(kc)} / ${fmt(r.kcal)} kcal</small><div class="bar"><i data-w="${Math.min(100,kc/r.kcal*100)}" style="width:${w(kc,r.kcal)}%"></i></div></div>
+    <div class="row2 stats"><div><b>${m.length}</b><small>meal${m.length===1?'':'s'}</small></div><div><b>${left>=0?fmt(left):'+'+fmt(-left)}</b><small>${left>=0?'kcal left':'kcal over'}</small></div><div><b>${Math.max(0,r.prot-pr)}</b><small>g protein left</small></div></div>
+    ${m.some(x=>!x.carbs&&!x.fat)?'<div class="row2"><small>Meals added by hand only count kcal and protein.</small></div>':''}`;
+  $('nCard').classList.toggle('open',open);for(const id of ['nRing','nExp'])$(id).setAttribute('aria-expanded',open);
   $('meals').innerHTML=m.map((x,i)=>`<li><div><b>${esc(x.name)}</b><br><small>${x.kcal} kcal · ${x.prot||0} g protein${x.ai?' · AI estimate':''} · ${clock(x.t)}</small></div><button data-del="${i}" aria-label="Delete">×</button></li>`).join('');
   $('mEmpty').style.display=m.length?'none':'block';
 }
