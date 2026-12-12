@@ -103,12 +103,13 @@ header>div{max-width:520px;margin:0 auto;display:flex;justify-content:space-betw
 .top .tt{flex:1}
 .top .cnt{font-size:20px;font-weight:800}
 .ex{display:flex;align-items:center;gap:12px}
+.exc[data-cg]{cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .14s ease}.exc[data-cg]:active:not(:has(button:active)){transform:scale(.985)}
 .ex .nm{flex:1}
 .ex .nm b{display:block}
 .ex.done .nm b{color:var(--ok)}
 .sets{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
 .tgt{display:block;font-weight:800;margin-top:2px}.tgt em{font-style:normal;color:var(--ok)}
-.sets button{min-width:44px;padding:0 8px;border:2px solid var(--line);background:transparent;color:var(--mute)}
+.sets button{min-width:51px;min-height:51px;font-size:1.15em;padding:0 9px;border:2px solid var(--line);background:transparent;color:var(--mute)}
 .sets button.on{background:var(--str);border-color:var(--str);color:#111}
 .go{background:var(--car);color:#111}
 .chk{width:44px;padding:0;font-size:20px}
@@ -613,14 +614,14 @@ function renderStrength(){
   const [d,n]=count('s');$('sCnt').textContent=d+' / '+n;$('sLock').innerHTML=lockHtml();$('sTitle').textContent=D.session.program.kind;
   $('sList').innerHTML=PROG().filter(e=>e.t==='s').map(e=>{const c=D.session.checks[e.id]||[];
     const sv=D.session.sets[e.id]||[],g=sugg(e);
-    return `<div class="card exc"><button class="q" data-guide="${e.id}" aria-label="How to do ${esc(e.name)}">?</button><div class="ex ${isDone(e)?'done':''}"><div class="nm"><b>${esc(e.name)}</b><small>${e.sets} × ${esc(e.reps)} · rest ${e.rest} s</small>${g?`<span class="tgt">${g.txt}${g.plus?` <em>${g.plus}</em>`:''}</span>`:`<span class="tgt mute">${e.w?'Log your weight after each set':'Log your '+e.unit+' after each set'}</span>`}</div><small>${doneSets(e)}/${e.sets}</small></div>
+    return `<div class="card exc" data-cg="${e.id}"><button class="q" data-guide="${e.id}" aria-label="How to do ${esc(e.name)}">?</button><div class="ex ${isDone(e)?'done':''}"><div class="nm"><b>${esc(e.name)}</b><small>${e.sets} × ${esc(e.reps)} · rest ${e.rest} s</small>${g?`<span class="tgt">${g.txt}${g.plus?` <em>${g.plus}</em>`:''}</span>`:`<span class="tgt mute">${e.w?'Log your weight after each set':'Log your '+e.unit+' after each set'}</span>`}</div><small>${doneSets(e)}/${e.sets}</small></div>
     <div class="sets">${Array.from({length:e.sets},(_,i)=>`<button class="${c[i]?'on':''}" data-ex="${e.id}" data-i="${i}" aria-label="Set ${i+1}">${c[i]&&sv[i]?setTxt(e,sv[i]):i+1}</button>`).join('')}</div></div>`}).join('');
   $('restH').value=D.restH;
 }
 function renderCardio(){
   const [d,n]=count('c');$('cCnt').textContent=d+' / '+n;$('cLock').innerHTML=lockHtml();
   $('cTitle').textContent=n===1?'One short block':'Intervals + steady';
-  $('cList').innerHTML=PROG().filter(e=>e.t==='c').map(e=>`<div class="card exc"><button class="q" data-guide="${e.id}" aria-label="How to do ${esc(e.name)}">?</button><div class="ex ${isDone(e)?'done':''}"><div class="nm"><b>${esc(e.name)}</b><small>${e.n>1?`${e.w} s work / ${e.r} s rest × ${e.n}`:Math.round(e.w/60)+' min'}</small></div>
+  $('cList').innerHTML=PROG().filter(e=>e.t==='c').map(e=>`<div class="card exc" data-cg="${e.id}"><button class="q" data-guide="${e.id}" aria-label="How to do ${esc(e.name)}">?</button><div class="ex ${isDone(e)?'done':''}"><div class="nm"><b>${esc(e.name)}</b><small>${e.n>1?`${e.w} s work / ${e.r} s rest × ${e.n}`:Math.round(e.w/60)+' min'}</small></div>
     <button class="go" data-start="${e.id}">Start</button><button class="chk ${isDone(e)?'on':''}" data-done="${e.id}" aria-label="Mark as done">✓</button></div></div>`).join('');
 }
 const MOPEN=new Set();
@@ -1129,6 +1130,7 @@ function stopRest(){clearInterval(RB.id);$('restBar').classList.remove('on')}
 $('rbSkip').onclick=stopRest;
 
 document.body.addEventListener('click',e=>{
+  if(!e.target.closest('button,a,input,select,label')){const c=e.target.closest('[data-cg]');if(c){openGuide(c.dataset.cg);return}}
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.guide){openGuide(b.dataset.guide);return}
   if(b.dataset.ex&&!resting())openSet(b.dataset.ex,+b.dataset.i);
