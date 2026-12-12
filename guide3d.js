@@ -68,13 +68,13 @@ const _HX=new THREE.Vector3(-1,0,0);
    so overhead the biceps face forward like a real hang or press. */
 function armHinge(de,dg,side){
   const u=de.clone().normalize(),f=dg.clone().normalize(),c=new THREE.Vector3().crossVectors(u,f),cl=c.length();
-  const e=u.y,th=Math.PI*Math.min(1,Math.max(0,(e+.1)/.9))*(side==='R'?ROLLS:-ROLLS);
+  const e=u.y,th=Math.PI*.5*Math.min(1,Math.max(0,(e-.2)/.7))*(side==='R'?ROLLS:-ROLLS);
   const d=_HX.clone().applyAxisAngle(u,0);d.addScaledVector(u,-d.dot(u)).normalize().applyAxisAngle(u,th);
-  if(cl<.08)return d;c.normalize();
-  const w=Math.min(1,(cl-.08)/.25);if(d.dot(c)<0&&w<1){return w>.5?c:d}
+  if(cl<.2)return d;c.normalize();
+  const w=Math.min(1,(cl-.2)/.3);if(d.dot(c)<0&&w<1){return w>.5?c:d}
   return d.multiplyScalar(1-w).addScaledVector(c,w).normalize();
 }
-let ROLLS=1;export function setRoll(v){ROLLS=v}
+let ROLLS=-1;export function setRoll(v){ROLLS=v}
 function aimH(bone,dir,H){
   const HX=H||_HX;const z=dir.clone().normalize().negate(),x=HX.clone().addScaledVector(z,-HX.dot(z));
   if(x.lengthSq()<1e-4)x.set(0,0,1).addScaledVector(z,-z.z);x.normalize();const y=new THREE.Vector3().crossVectors(z,x);
@@ -128,6 +128,13 @@ function pose(mo,P,sg,gik,props){
     ua.updateWorldMatrix(true,false);const wq=ua.getWorldQuaternion(new THREE.Quaternion());const pq=ua.parent.getWorldQuaternion(new THREE.Quaternion());
     ua.quaternion.copy(pq.invert().multiply(r.multiply(wq)));ua.updateWorldMatrix(false,true);
   }
+  const barGrip=!front&&props&&props.some(t=>/^(bar|pbar|lbar)(@W)?(:|$)/.test(t));
+  if(barGrip)for(const side of ['R','L']){/* turn each hand so its knuckles line up with the bar */
+    const h=B['DEF-hand'+side];h.updateWorldMatrix(true,true);const ax=wp('ORG-palm02'+side).sub(wp('DEF-hand'+side)).normalize();
+    const k=wp('ORG-palm04'+side).sub(wp('ORG-palm01'+side));k.addScaledVector(ax,-k.dot(ax)).normalize();
+    const X=new THREE.Vector3(1,0,0);X.addScaledVector(ax,-X.dot(ax));if(X.lengthSq()>1e-4){X.normalize();if(k.dot(X)<0)X.negate();
+      const ang=Math.atan2(new THREE.Vector3().crossVectors(k,X).dot(ax),k.dot(X));const r=new THREE.Quaternion().setFromAxisAngle(ax,ang);
+      const wq=h.getWorldQuaternion(new THREE.Quaternion());const pq=h.parent.getWorldQuaternion(new THREE.Quaternion());h.quaternion.copy(pq.invert().multiply(r.multiply(wq)));h.updateWorldMatrix(false,true)}}
   const curl=mo.grip!==undefined?mo.grip:1;
   if(curl>0)for(const side of ['R','L']){
     const ax=wp('ORG-palm04'+side).sub(wp('ORG-palm01'+side)).normalize();if(side==='L')ax.negate();
@@ -136,6 +143,8 @@ function pose(mo,P,sg,gik,props){
       const pq=b.parent.getWorldQuaternion(new THREE.Quaternion());b.quaternion.copy(pq.invert().multiply(r.multiply(wq)));b.updateWorldMatrix(false,true)}
     for(const k of ['02','03']){const b=B['DEF-thumb'+k+side];if(!b)continue;b.updateWorldMatrix(true,false);const wq=b.getWorldQuaternion(new THREE.Quaternion());const r=new THREE.Quaternion().setFromAxisAngle(ax,CURLSIGN*curl*.6);const pq=b.parent.getWorldQuaternion(new THREE.Quaternion());b.quaternion.copy(pq.invert().multiply(r.multiply(wq)));b.updateWorldMatrix(false,true)}
   }
+  if(barGrip){const fist=sd=>{const v=new THREE.Vector3();let n=0;for(const f of ['f_middle','f_ring'])for(const k of ['01','02','03']){const b=B['DEF-'+f+k+sd];if(b){v.add(wp('DEF-'+f+k+sd));n++}}return v.multiplyScalar(1/n)};
+    J.fR=fist('R');J.fL=fist('L');J.grip=J.fR.clone().add(J.fL).multiplyScalar(.5)}
   J.S=wp('DEF-upper_armR').add(wp('DEF-upper_armL')).multiplyScalar(.5);
   J.H=wp('DEF-thighR').add(wp('DEF-thighL')).multiplyScalar(.5);
   J.head=wp('DEF-spine006');J.up=new THREE.Vector3(0,1,0).applyQuaternion(pivot.quaternion);
@@ -160,10 +169,10 @@ function buildProps(mo,P,props,J,nofloor){
     const m=tok.match(/^(\w+)(?:@(\w+))?(?::([\d.,-]+))?$/);if(!m)continue;
     const n=m[1],a=(m[3]||'').split(',').map(Number),at=m[2];
     const pos=at==='Sb'?J.S.clone().addScaledVector(J.fwd,-.09).addScaledVector(J.up,.03):at==='H'?J.H.clone().addScaledVector(J.up,.12):null;
-    if(n==='bar'){const c=pos||hands[0].clone().add(hands[1]||hands[0]).multiplyScalar(.5);if(front)c.copy(hands[0]);
+    if(n==='bar'){const c=pos||(J.grip?J.grip.clone().setX(0):hands[0].clone().add(hands[1]||hands[0]).multiplyScalar(.5));if(front)c.copy(hands[0]);
       const ax=new THREE.Vector3(1,0,0);const g=new THREE.Group();g.add(rod(c.clone().addScaledVector(ax,-.95),c.clone().addScaledVector(ax,.95),.016,MAT.steel));
       for(const sx of[-1,1]){const p=cyl(.2,.05,MAT.pc);p.position.copy(c).addScaledVector(ax,sx*.72);p.rotation.z=Math.PI/2;g.add(p)}G.add(g)}
-    else if(n==='lbar'){if(hands.length>1){const d=hands[1].clone().sub(hands[0]).normalize();G.add(rod(hands[0].clone().addScaledVector(d,-.22),hands[1].clone().addScaledVector(d,.22),.014,MAT.steel))}}
+    else if(n==='lbar'){const h0=J.fR||hands[0],h1=J.fL||hands[1];if(h1){const m=h0.clone().add(h1).multiplyScalar(.5),d=new THREE.Vector3(Math.sign(h1.x-h0.x)||1,0,0);G.add(rod(new THREE.Vector3(h0.x,m.y,m.z).addScaledVector(d,-.22),new THREE.Vector3(h1.x,m.y,m.z).addScaledVector(d,.22),.014,MAT.steel))}}
     else if(n==='dbh'){const c=hands[0].clone().add(hands[1]||hands[0]).multiplyScalar(.5).add(new THREE.Vector3(0,.04,0));const ax=new THREE.Vector3(1,0,0);G.add(rod(c.clone().addScaledVector(ax,-.14),c.clone().addScaledVector(ax,.14),.017,MAT.steel));for(const sx of[-1,1]){const p=cyl(.065,.07,MAT.pc);p.position.copy(c).addScaledVector(ax,sx*.12);p.rotation.z=Math.PI/2;G.add(p)}}
     else if(n==='kb1'){const c=hands[0].clone().add(hands[1]||hands[0]).multiplyScalar(.5);const b=new THREE.Mesh(new THREE.SphereGeometry(.088,24,16),MAT.pc);b.position.copy(c).add(new THREE.Vector3(0,-.12,0));G.add(b);const t=new THREE.Mesh(new THREE.TorusGeometry(.055,.014,8,20,Math.PI),MAT.pc);t.position.copy(c).add(new THREE.Vector3(0,-.07,0));G.add(t)}
     else if(n==='db1'){const c=hands[0].clone().add(hands[1]||hands[0]).multiplyScalar(.5);const ax=new THREE.Vector3(0,1,0);G.add(rod(c.clone().addScaledVector(ax,-.1),c.clone().addScaledVector(ax,.1),.017,MAT.steel));for(const sy of[-1,1]){const p=cyl(.06,.06,MAT.pc);p.position.copy(c).addScaledVector(ax,sy*.1);G.add(p)}}
@@ -178,7 +187,7 @@ function buildProps(mo,P,props,J,nofloor){
       if(n==='cable'){const pu=new THREE.Mesh(new THREE.SphereGeometry(.035,12,8),MAT.eq);pu.position.copy(an);G.add(pu)}}
     else if(n==='bench'||n==='seat'){const w=n==='bench'?.16:.2;G.add(box(-w,w,Y(a[1])-.06,Y(a[1]),Z(a[0]),Z(a[2]),MAT.dark));for(const z of (n==='bench'?[Z(a[0])+.06,Z(a[2])-.06]:[(Z(a[0])+Z(a[2]))/2]))G.add(box(-.03,.03,0,Y(a[1])-.06,z-.03,z+.03,MAT.eq))}
     else if(n==='dbars'){for(const h of hands){G.add(rod(new THREE.Vector3(h.x,Y(a[1]),Z(a[0])-.15),new THREE.Vector3(h.x,Y(a[1]),Z(a[2])+.15),.02,MAT.steel))}}
-    else if(n==='pbar'){G.add(rod(new THREE.Vector3(-.7,Y(a[1]),Z(100)),new THREE.Vector3(.7,Y(a[1]),Z(100)),.016,MAT.steel))}
+    else if(n==='pbar'){const y=J.grip?J.grip.y:Y(a[1]),z=J.grip?J.grip.z:Z(100);G.add(rod(new THREE.Vector3(-.7,y,z),new THREE.Vector3(.7,y,z),.016,MAT.steel))}
     else if(n==='table'){G.add(box(-.45,.45,Y(a[1])-.035,Y(a[1]),Z(a[0]),Z(a[2]),MAT.dark));for(const x of[-.4,.4])G.add(box(x-.02,x+.02,0,Y(a[1])-.035,Z(a[0]),Z(a[0])+.04,MAT.eq))}
     else if(n==='rail'||n==='tread'){G.add(box(-.18,.18,0,.05,Z(n==='rail'?a[0]:54),Z(n==='rail'?a[2]:150),MAT.dark))}
     else if(n==='door'){G.add(box(-.45,-.38,0,2.1,Z(a[0]),Z(a[0])+.08,MAT.eq));G.add(box(.38,.45,0,2.1,Z(a[0]),Z(a[0])+.08,MAT.eq))}
