@@ -396,7 +396,7 @@ function calc(){
   const days=mismatch||Math.abs(diff)<.5?null:Math.ceil(Math.abs(diff)/rate*7);
   return{bmr,tdee,adj:kcal-tdee,kcal,prot,fat,carbs,bmi,rate,days,mismatch,diff};
 }
-function wd(d){const w=Math.floor(d/7),r=d%7;return (w?w+' wk':'')+(w&&r?' ':'')+(r||!w?r+' d':'')
+function wd(d){return Math.round(d/7)+' wk / '+d+' days'
 }
 
 /* ---------- Algorithm 2: training program ---------- */
