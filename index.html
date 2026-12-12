@@ -159,9 +159,19 @@ header>div{max-width:520px;margin:0 auto;display:flex;justify-content:space-betw
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .chips button{background:transparent;border:1px solid var(--nut);color:var(--nut);font-weight:700}
 #meals{list-style:none;margin:0;padding:0}
-#meals li{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
-#meals li div{flex:1}
-#meals li button{background:transparent;color:var(--mute);width:44px;font-size:20px;padding:0}
+#meals>li{padding:8px 0;border-top:1px solid var(--line)}
+#meals .mh{display:flex;align-items:center;gap:8px}
+#meals .mt{flex:1;display:flex;align-items:center;gap:10px;background:transparent;padding:0;text-align:left;font-weight:400;min-height:52px}
+#meals .mt>div{flex:1;min-width:0}
+#meals .mt svg{flex:none;color:var(--nut);transition:transform .4s cubic-bezier(.2,.8,.2,1)}
+#meals>li.open .mt svg{transform:rotate(180deg)}
+#meals .mh>button[data-del]{background:transparent;color:var(--mute);width:44px;font-size:20px;padding:0}
+#meals .md{display:grid;grid-template-rows:0fr;transition:grid-template-rows .4s cubic-bezier(.2,.8,.2,1)}
+#meals>li.open .md{grid-template-rows:1fr}
+#meals .md>div{overflow:hidden;min-height:0}
+#meals .md .in{padding:6px 0 4px;opacity:0;transform:translateY(-6px);transition:opacity .3s .05s,transform .3s .05s}
+#meals>li.open .md .in{opacity:1;transform:none}
+#meals .md ul{margin:4px 0 0;padding-left:18px;color:var(--mute);font-size:14px}
 </style>
 <section class="view" id="v-nutrition">
   <div class="top"><a href="#home" aria-label="Back">‹</a><div class="tt"><h2 style="color:var(--nut)">Nutrition</h2><small id="nTitle"></small></div></div>
@@ -613,6 +623,10 @@ function renderCardio(){
   $('cList').innerHTML=PROG().filter(e=>e.t==='c').map(e=>`<div class="card exc"><button class="q" data-guide="${e.id}" aria-label="How to do ${esc(e.name)}">?</button><div class="ex ${isDone(e)?'done':''}"><div class="nm"><b>${esc(e.name)}</b><small>${e.n>1?`${e.w} s work / ${e.r} s rest × ${e.n}`:Math.round(e.w/60)+' min'}</small></div>
     <button class="go" data-start="${e.id}">Start</button><button class="chk ${isDone(e)?'on':''}" data-done="${e.id}" aria-label="Mark as done">✓</button></div></div>`).join('');
 }
+const MOPEN=new Set();
+document.addEventListener('click',e=>{const b=e.target.closest('[data-mopen]');if(!b)return;const t=+b.dataset.mopen,li=b.closest('li'),on=!MOPEN.has(t);
+  on?MOPEN.add(t):MOPEN.delete(t);li.classList.toggle('open',on);b.setAttribute('aria-expanded',on);
+  li.querySelectorAll('.bar i').forEach((x,i)=>{x.style.transitionDelay=on?(.12+i*.07)+'s':'0s';requestAnimationFrame(()=>x.style.width=(on?x.dataset.w:0)+'%')})});
 function toggleNut(){D.nOpen=!D.nOpen;save();$('nCard').classList.toggle('open',D.nOpen);for(const id of ['nRing','nExp'])$(id).setAttribute('aria-expanded',D.nOpen);
   const bars=$('nMoreIn').querySelectorAll('.bar i');requestAnimationFrame(()=>bars.forEach((b,i)=>{b.style.transitionDelay=D.nOpen?(.15+i*.08)+'s':'0s';b.style.width=(D.nOpen?b.dataset.w:0)+'%'}))}
 $('nRing').onclick=$('nExp').onclick=toggleNut;$('nRing').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggleNut()}};
@@ -628,7 +642,11 @@ function renderNutrition(){renderQuick();
     <div class="row2 stats"><div><b>${m.length}</b><small>meal${m.length===1?'':'s'}</small></div><div><b>${left>=0?fmt(left):'+'+fmt(-left)}</b><small>${left>=0?'kcal left':'kcal over'}</small></div><div><b>${Math.max(0,r.prot-pr)}</b><small>g protein left</small></div></div>
     ${m.some(x=>!x.carbs&&!x.fat)?'<div class="row2"><small>Meals added by hand only count kcal and protein.</small></div>':''}`;
   $('nCard').classList.toggle('open',open);for(const id of ['nRing','nExp'])$(id).setAttribute('aria-expanded',open);
-  $('meals').innerHTML=m.map((x,i)=>`<li><div><b>${esc(x.name)}</b><br><small>${x.kcal} kcal · ${x.prot||0} g protein${x.ai?' · AI estimate':''} · ${clock(x.t)}</small></div><button data-del="${i}" aria-label="Delete">×</button></li>`).join('');
+  const pc=(a,b)=>Math.min(100,b?a/b*100:0),mb=(lab,a,b,u)=>`<b>${lab}</b> <small>${fmt(a)} ${u} · ${Math.round(b?a/b*100:0)}% of today's ${fmt(b)}</small><div class="bar"><i data-w="${pc(a,b)}" style="width:0%"></i></div>`;
+  $('meals').innerHTML=m.map((x,i)=>`<li${MOPEN.has(x.t)?' class="open"':''} data-mt="${x.t}"><div class="mh"><button type="button" class="mt" data-mopen="${x.t}" aria-expanded="${MOPEN.has(x.t)}"><div><b>${esc(x.name)}</b><br><small>${x.kcal} kcal · ${x.prot||0} g protein${x.ai?' · AI estimate':''} · ${clock(x.t)}</small></div><svg class="i" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button><button data-del="${i}" aria-label="Delete ${esc(x.name)}">×</button></div>
+    <div class="md"><div><div class="in">${mb('Calories',x.kcal||0,r.kcal,'kcal')}${mb('Protein',x.prot||0,r.prot,'g')}${x.carbs||x.fat?mb('Carbs',x.carbs||0,r.carbs,'g')+mb('Fat',x.fat||0,r.fat,'g'):'<small>Added by hand: no carbs or fat info.</small>'}
+    ${x.items&&x.items.length?`<ul>${x.items.map(it=>`<li>${esc(it.name)}${it.grams?` · ${Math.round(+it.grams||0)} g`:''}${it.kcal?` · ${Math.round(+it.kcal||0)} kcal`:''}</li>`).join('')}</ul>`:''}</div></div></div></li>`).join('');
+  requestAnimationFrame(()=>document.querySelectorAll('#meals li.open .bar i').forEach(b=>b.style.width=b.dataset.w+'%'));
   $('mEmpty').style.display=m.length?'none':'block';
 }
 const PF={pName:'name',pSex:'sex',pAge:'age',pH:'h',pW:'w',pTW:'tw',pGoal:'goal',pDays:'days',pCardio:'cardio'};
