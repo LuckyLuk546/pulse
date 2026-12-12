@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import {GLTFLoader} from './lib/GLTFLoader.js';
 
 const FL=142; // 2D y of the ankle on the floor
-let CURLSIGN=-1;
+let CURLSIGN=-1,YAW=null;
 export function setCurlSign(v){CURLSIGN=v}
 let R3=null;
 
@@ -127,12 +127,12 @@ function buildProps(mo,P,props,J,nofloor){
       for(const sx of[-1,1]){const p=cyl(.2,.05,MAT.pc);p.position.copy(c).addScaledVector(ax,sx*.72);p.rotation.z=Math.PI/2;g.add(p)}G.add(g)}
     else if(n==='lbar'){if(hands.length>1){const d=hands[1].clone().sub(hands[0]).normalize();G.add(rod(hands[0].clone().addScaledVector(d,-.22),hands[1].clone().addScaledVector(d,.22),.014,MAT.steel))}}
     else if(n==='dbh'){const c=hands[0].clone().add(hands[1]||hands[0]).multiplyScalar(.5).add(new THREE.Vector3(0,.04,0));const ax=new THREE.Vector3(1,0,0);G.add(rod(c.clone().addScaledVector(ax,-.14),c.clone().addScaledVector(ax,.14),.017,MAT.steel));for(const sx of[-1,1]){const p=cyl(.065,.07,MAT.pc);p.position.copy(c).addScaledVector(ax,sx*.12);p.rotation.z=Math.PI/2;G.add(p)}}
-    else if(n==='kb1'){const c=hands[0].clone().add(hands[1]||hands[0]).multiplyScalar(.5);const b=new THREE.Mesh(new THREE.SphereGeometry(.1,24,16),MAT.pc);b.position.copy(c).add(new THREE.Vector3(0,-.12,0));G.add(b);const t=new THREE.Mesh(new THREE.TorusGeometry(.055,.014,8,20,Math.PI),MAT.pc);t.position.copy(c).add(new THREE.Vector3(0,-.07,0));G.add(t)}
+    else if(n==='kb1'){const c=hands[0].clone().add(hands[1]||hands[0]).multiplyScalar(.5);const b=new THREE.Mesh(new THREE.SphereGeometry(.088,24,16),MAT.pc);b.position.copy(c).add(new THREE.Vector3(0,-.12,0));G.add(b);const t=new THREE.Mesh(new THREE.TorusGeometry(.055,.014,8,20,Math.PI),MAT.pc);t.position.copy(c).add(new THREE.Vector3(0,-.07,0));G.add(t)}
     else if(n==='db1'){const c=hands[0].clone().add(hands[1]||hands[0]).multiplyScalar(.5);const ax=new THREE.Vector3(0,1,0);G.add(rod(c.clone().addScaledVector(ax,-.1),c.clone().addScaledVector(ax,.1),.017,MAT.steel));for(const sy of[-1,1]){const p=cyl(.06,.06,MAT.pc);p.position.copy(c).addScaledVector(ax,sy*.1);G.add(p)}}
     else if(n==='db'||n==='kb'||n==='handle'){
       const list=at==='W1'?[J.W]:(front||!at||at==='W')?hands:[pos];
       for(const h of list){if(!h)continue;
-        if(n==='db'){const ax=front?new THREE.Vector3(0,0,1):new THREE.Vector3(1,0,0);G.add(rod(h.clone().addScaledVector(ax,-.12),h.clone().addScaledVector(ax,.12),.017,MAT.steel));for(const sx of[-1,1]){const p=cyl(.055,.07,MAT.pc);p.position.copy(h).addScaledVector(ax,sx*.1);p.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),ax);G.add(p)}}
+        if(n==='db'){const ax=front?new THREE.Vector3(0,0,1):(h.y<J.H.y+.05?new THREE.Vector3(0,0,1):new THREE.Vector3(1,0,0));G.add(rod(h.clone().addScaledVector(ax,-.12),h.clone().addScaledVector(ax,.12),.017,MAT.steel));for(const sx of[-1,1]){const p=cyl(.055,.07,MAT.pc);p.position.copy(h).addScaledVector(ax,sx*.1);p.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),ax);G.add(p)}}
         else if(n==='kb'){const b=new THREE.Mesh(new THREE.SphereGeometry(.1,24,16),MAT.pc);b.position.copy(h).add(new THREE.Vector3(0,-.12,0));G.add(b);const t=new THREE.Mesh(new THREE.TorusGeometry(.055,.014,8,20,Math.PI),MAT.pc);t.position.copy(h).add(new THREE.Vector3(0,-.07,0));t.rotation.y=Math.PI/2;G.add(t)}
         else{const hh=a.length>1?p3(a[0],a[1]).setX(h.x):h;G.add(rod(hh.clone().add(new THREE.Vector3(-.07,0,0)),hh.clone().add(new THREE.Vector3(.07,0,0)),.02,MAT.pc))}
       }}
@@ -173,7 +173,7 @@ export async function renderGuide3D(modelUrl,mo,A,Bp,props,sg,gik){
   await setup(modelUrl);
   const front=!!mo.front;
   {const a={fixed:{},probe:[]},b={fixed:{},probe:[]};pose(mo,A,a,gik);pose(mo,Bp,b,gik);sg={fixed:{},probe:[]};for(const x of a.probe){const y=b.probe.find(q=>q.key===x.key);sg.fixed[x.key]=(y&&y.d<x.d)?y.sign:x.sign}}
-  const yaw=(front?20:62)*Math.PI/180,pitch=10*Math.PI/180;
+  const yaw=(YAW!==null?YAW:(front?20:62))*Math.PI/180,pitch=10*Math.PI/180;
   const dir=new THREE.Vector3(front?Math.sin(yaw):-Math.sin(yaw),Math.sin(pitch),Math.cos(yaw)).normalize();
   const cam=new THREE.OrthographicCamera(-1,1,1,-1,.1,60);cam.position.copy(dir).multiplyScalar(20);cam.lookAt(0,0,0);cam.updateMatrixWorld();
   const inv=cam.matrixWorldInverse,shots=[];
