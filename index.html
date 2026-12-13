@@ -232,16 +232,6 @@ header>div{max-width:520px;margin:0 auto;display:flex;justify-content:space-betw
     <button id="aiGo">Estimate calories</button>
     <div id="aiOut" aria-live="polite"></div>
   </div>
-  <div class="card">
-    <b>Add meal</b>
-    <form id="mForm" class="f3" style="grid-template-columns:1fr 1fr">
-      <div style="grid-column:1/-1"><label for="mN">Name</label><div class="microw"><input id="mN" required><button type="button" class="mic" data-mic="mN" aria-label="Speak the name"><svg class="i" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg></button></div></div>
-      <div><label for="mK">Kcal</label><input id="mK" type="number" min="0" inputmode="numeric" required></div>
-      <div><label for="mP">Protein g</label><input id="mP" type="number" min="0" inputmode="numeric"></div>
-      <button class="go" style="grid-column:1/-1">Add</button>
-    </form>
-    <div class="chips" id="quick"></div>
-  </div>
   <div class="card"><b>Today</b><ul id="meals"></ul><small id="mEmpty">No meals logged today.</small></div>
   <div class="card" id="dYest"></div>
   <div class="card" id="dEarly"></div>
@@ -713,7 +703,7 @@ function remember(m){const k=dKey(m.name);if(!k)return;const d=D.dishes[k]||{n:0
   Object.assign(d,{name:m.name,kcal:m.kcal||0,prot:m.prot||0,carbs:m.carbs||0,fat:m.fat||0,last:m.t||Date.now()});if(m.items)d.items=m.items;d.n=(d.n||0)+1;D.dishes[k]=d}
 if(!D.dishes){D.dishes={};Object.keys(D.meals||{}).sort().forEach(day=>(D.meals[day]||[]).forEach(remember))}
 const dishList=()=>Object.entries(D.dishes).sort((a,b)=>(b[1].last||0)-(a[1].last||0));
-function renderQuick(){$('quick').innerHTML=dishList().slice(0,6).map(([k,d])=>`<button type="button" data-dish="${esc(encodeURIComponent(k))}">${esc(d.name)} · ${d.kcal}</button>`).join('');$('pastBtn').hidden=!dishList().length}
+function renderQuick(){$('pastBtn').hidden=!dishList().length}
 function renderPast(){const q=dKey($('pastQ').value),L=dishList().filter(([k])=>!q||k.includes(q));
   $('pastList').innerHTML=L.length?L.map(([k,d])=>`<li><div><b>${esc(d.name)}</b><small>${d.kcal} kcal · ${d.prot} g protein${d.n>1?` · had ${d.n}×`:''}</small></div><button type="button" class="add" data-dish="${esc(encodeURIComponent(k))}">Add</button><button type="button" class="rm" data-undish="${esc(encodeURIComponent(k))}" aria-label="Remove ${esc(d.name)} from the list">✕</button></li>`).join(''):'<li><small>No earlier meals yet. Meals you log show up here.</small></li>'}
 function flash(t){let el=$('toast');if(!el){el=document.createElement('div');el.id='toast';el.style.cssText='position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#2c2c33;color:#fff;padding:10px 16px;border-radius:12px;font-weight:700;z-index:20;font-size:14px';document.body.appendChild(el)}el.textContent=t;el.style.display='block';clearTimeout(el._t);el._t=setTimeout(()=>el.style.display='none',2000)}
@@ -1188,7 +1178,6 @@ document.body.addEventListener('click',e=>{
   else if(b.id==='resetDay'){LOG('session_reset');for(const k in D.lifts)D.lifts[k]=D.lifts[k].filter(x=>x.sid!==D.session.start);D.session.checks={};D.session.sets={};D.session.fin=null;save();show()}
 });
 function addMeal(name,kcal,prot,x){const k=dayKey(Date.now()),m={name,kcal:+kcal||0,prot:+prot||0,...(x||{}),t:Date.now()};(D.meals[k]=D.meals[k]||[]).push(m);remember(m);LOG('meal',m);save();show()}
-$('mForm').addEventListener('submit',e=>{e.preventDefault();addMeal($('mN').value.trim(),$('mK').value,$('mP').value);e.target.reset()});
 $('restH').onchange=()=>{D.restH=Math.max(1,+$('restH').value||24);save()};
 
 /* Selfie: crop to circle + poster filter */
@@ -1303,7 +1292,7 @@ Reply with JSON only, in this shape:
     aiRes={name:String(r.name||desc||'Meal').slice(0,60),kcal:num(r.kcal),prot:num(r.protein_g),carbs:num(r.carbs_g),fat:num(r.fat_g),items:Array.isArray(r.items)?r.items.slice(0,12):[],conf:String(r.confidence||''),note:String(r.note||'')};
     renderEst();
   }catch(err){
-    $('aiOut').innerHTML=`<p class="mute">${err&&err.code==='rate_limited'?'Too many requests right now. Try again in a minute.':err&&err.code==='not_granted'?'AI estimates were not allowed. You can still add meals by hand below.':err&&err.code==='nokey'?'Add your free Gemini API key in your profile first.':err&&err.code==='http'?'Gemini said: '+esc(err.message):'Could not get an estimate. Try again, or add the meal by hand.'}</p>`;
+    $('aiOut').innerHTML=`<p class="mute">${err&&err.code==='rate_limited'?'Too many requests right now. Try again in a minute.':err&&err.code==='not_granted'?'AI estimates were not allowed.':err&&err.code==='nokey'?'Add your free Gemini API key in your profile first.':err&&err.code==='http'?'Gemini said: '+esc(err.message):'Could not get an estimate. Try again.'}</p>`;
   }
   $('aiGo').disabled=false;$('aiGo').textContent='Estimate calories';
 };
