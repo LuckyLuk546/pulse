@@ -228,7 +228,7 @@ header>div{max-width:520px;margin:0 auto;display:flex;justify-content:space-betw
     <label for="aiGal" class="gal">or choose from gallery</label>
     <button type="button" id="pastBtn" class="pastb"><svg class="i" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4M12 8v4l3 2"/></svg>Earlier meals</button>
     <label for="aiDesc">What's on the plate? (amounts help)</label>
-    <div class="microw"><input id="aiDesc" placeholder="e.g. 200 g chicken, a cup of rice, some sauce"><button type="button" class="mic" data-mic="aiDesc" aria-label="Speak your meal"><svg class="i" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg></button></div>
+    <div class="microw"><input id="aiDesc" placeholder="e.g. 200 g chicken and rice, or: Kebab 800 kcal"><button type="button" class="mic" data-mic="aiDesc" aria-label="Speak your meal"><svg class="i" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg></button></div>
     <button id="aiGo">Estimate calories</button>
     <div id="aiOut" aria-live="polite"></div>
   </div>
@@ -1280,6 +1280,10 @@ const num=v=>Math.max(0,Math.round(+v||0));
 $('aiGo').onclick=async()=>{
   const desc=$('aiDesc').value.trim();
   if(!aiBlob&&!desc){$('aiOut').innerHTML='<p class="mute">Add a photo or a short description first.</p>';return}
+  const km=!aiBlob&&desc.match(/(\d+)\s*(kcal|cal|kalorier)\b/i);
+  if(km){const pm=desc.match(/(\d+)\s*g?\s*(protein|prot|p)\b/i);
+    const nm=desc.replace(km[0],'').replace(pm?pm[0]:'','').replace(/[,·\-\s]+$|^[,·\-\s]+/g,'').trim()||'Meal';
+    aiRes={name:nm.slice(0,60),kcal:num(km[1]),prot:pm?num(pm[1]):0,carbs:0,fat:0,items:[],conf:'',note:'',manual:true};renderEst();return}
   $('aiGo').disabled=true;$('aiGo').textContent='Estimating…';$('aiOut').innerHTML='';
   const prompt=`You estimate the calories and macros of a meal for a fitness log.
 ${aiBlob?'Use the photo to judge food types and portion sizes (compare with the plate, cutlery and hands).':'There is no photo; work from the description only.'}
@@ -1300,13 +1304,13 @@ function renderEst(){
   const r=aiRes;
   $('aiOut').innerHTML=`<div class="est">
     <label for="eN" class="mute" style="font-size:13px">Meal</label><input id="eN" value="${esc(r.name)}">
-    <div class="k">${r.kcal} kcal</div><small>Confidence: ${esc(r.conf||'unknown')}</small>
+    <div class="k">${r.kcal} kcal</div>${r.manual?'<small>Entered by hand, no AI used.</small>':`<small>Confidence: ${esc(r.conf||'unknown')}</small>`}
     <ul>${r.items.map(i=>`<li>${esc(i.name)}${i.grams?` · ${num(i.grams)} g`:''} · ${num(i.kcal)} kcal</li>`).join('')}</ul>
     ${r.note?`<small>${esc(r.note)}</small>`:''}
     <div class="f3"><div><label for="eK">Kcal</label><input id="eK" type="number" inputmode="numeric" value="${r.kcal}"></div><div><label for="eP">Protein</label><input id="eP" type="number" inputmode="numeric" value="${r.prot}"></div><div><label for="eC">Carbs</label><input id="eC" type="number" inputmode="numeric" value="${r.carbs}"></div><div><label for="eF">Fat</label><input id="eF" type="number" inputmode="numeric" value="${r.fat}"></div></div>
     <div class="row"><button id="eAdd" class="go" style="background:var(--nut)">Add meal</button><button id="eNo">Discard</button></div></div>`;
   $('eAdd').onclick=()=>{
-    const k=dayKey(Date.now()),m={name:$('eN').value.trim()||r.name,kcal:num($('eK').value),prot:num($('eP').value),carbs:num($('eC').value),fat:num($('eF').value),ai:true,aiKcal:r.kcal,items:r.items,t:Date.now()};(D.meals[k]=D.meals[k]||[]).push(m);remember(m);LOG('meal',m);
+    const k=dayKey(Date.now()),m={name:$('eN').value.trim()||r.name,kcal:num($('eK').value),prot:num($('eP').value),carbs:num($('eC').value),fat:num($('eF').value),ai:!r.manual,aiKcal:r.manual?undefined:r.kcal,items:r.items,t:Date.now()};(D.meals[k]=D.meals[k]||[]).push(m);remember(m);LOG('meal',m);
     save();clearAi();show();
   };
   $('eNo').onclick=clearAi;
