@@ -1,6 +1,6 @@
 {
-  "name": "Pulse fitness",
-  "short_name": "Pulse",
+  "name": "Pulse Fitness",
+  "short_name": "Pulse Fitness",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
