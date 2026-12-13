@@ -282,7 +282,13 @@ export async function startViewer(host,modelUrl,mo,props,gik,gpose,opts={}){
   const box=new THREE.Box3();for(const P of (K||[A,Bp])){const J=pose(mo,P,sg,gik,props);buildProps(mo,P,props,J);for(const p of pts(J))box.expandByPoint(p)}
   const target=box.getCenter(new THREE.Vector3()),rad=box.getSize(new THREE.Vector3()).length()/2;
   const cam=new THREE.PerspectiveCamera(30,1,.05,60);
-  let az=(front?20:62)*Math.PI/180,el=12*Math.PI/180,zoom=1;const baseD=rad/Math.sin(15*Math.PI/180)*.78;
+  let az=(front?20:62)*Math.PI/180,el=12*Math.PI/180,zoom=1;
+  /* fit every corner of the movement's box into the starting view, with room for the body's surface around the joints */
+  box.expandByScalar(.09);const fitD=()=>{const dir=new THREE.Vector3((front?Math.sin(az):-Math.sin(az))*Math.cos(el),Math.sin(el),Math.cos(az)*Math.cos(el)).normalize(),
+      rt=new THREE.Vector3().crossVectors(new THREE.Vector3(0,1,0),dir).normalize(),up=new THREE.Vector3().crossVectors(dir,rt),tn=Math.tan(15*Math.PI/180)/1.03;let d=0;
+    for(const x of[box.min.x,box.max.x])for(const y of[box.min.y,box.max.y])for(const z of[box.min.z,box.max.z]){const v=new THREE.Vector3(x,y,z).sub(target),f=v.dot(dir);
+      d=Math.max(d,f+Math.abs(v.dot(rt))/tn,f+Math.abs(v.dot(up))/tn)}return d};
+  const baseD=fitD();
   const r=R3.renderer,cv=r.domElement;host.innerHTML='';host.appendChild(cv);cv.style.cssText='display:block;width:100%;height:100%;touch-action:none';
   const size=()=>{const w=host.clientWidth||320,h=host.clientHeight||w;r.setPixelRatio(Math.min(2,window.devicePixelRatio||1));r.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()};size();
   const ro=new ResizeObserver(size);ro.observe(host);
