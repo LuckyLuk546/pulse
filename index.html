@@ -161,6 +161,18 @@ header>div{max-width:520px;margin:0 auto;display:flex;justify-content:space-betw
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .chips button{background:transparent;border:1px solid var(--nut);color:var(--nut);font-weight:700}
 #meals{list-style:none;margin:0;padding:0}
+.dh{display:flex;align-items:center;gap:12px;width:100%;background:transparent;padding:0;text-align:left;font-weight:400;min-height:56px}
+.dh>div{flex:1;min-width:0}.dh .bar{margin:6px 0 2px}
+.dh svg{flex:none;color:var(--nut);transition:transform .4s cubic-bezier(.2,.8,.2,1)}
+.open>.dh svg{transform:rotate(180deg)}
+.dmd{display:grid;grid-template-rows:0fr;transition:grid-template-rows .45s cubic-bezier(.2,.8,.2,1)}
+.open>.dmd{grid-template-rows:1fr}.dmd>div{overflow:hidden;min-height:0}
+.dmd .in{padding:10px 0 2px;opacity:0;transform:translateY(-6px);transition:opacity .3s .05s,transform .3s .05s}
+.open>.dmd>div>.in{opacity:1;transform:none}
+.dml{list-style:none;margin:8px 0 0;padding:0}.dml>li{padding:8px 0;border-top:1px solid var(--line)}
+.dml ul{margin:4px 0 0;padding-left:18px;color:var(--mute);font-size:14px}
+.dblk{border-top:1px solid var(--line);padding:4px 0}.dblk:first-child{border-top:0}
+.dh.nob{cursor:default}
 #meals>li{padding:8px 0;border-top:1px solid var(--line)}
 #meals .mh{display:flex;align-items:center;gap:8px}
 #meals .mt{flex:1;display:flex;align-items:center;gap:10px;background:transparent;padding:0;text-align:left;font-weight:400;min-height:52px}
@@ -231,6 +243,8 @@ header>div{max-width:520px;margin:0 auto;display:flex;justify-content:space-betw
     <div class="chips" id="quick"></div>
   </div>
   <div class="card"><b>Today</b><ul id="meals"></ul><small id="mEmpty">No meals logged today.</small></div>
+  <div class="card" id="dYest"></div>
+  <div class="card" id="dEarly"></div>
 </section>
 
 <style>
@@ -640,7 +654,26 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-mopen]');i
 function toggleNut(){D.nOpen=!D.nOpen;save();$('nCard').classList.toggle('open',D.nOpen);for(const id of ['nRing','nExp'])$(id).setAttribute('aria-expanded',D.nOpen);
   const bars=$('nMoreIn').querySelectorAll('.bar i');requestAnimationFrame(()=>bars.forEach((b,i)=>{b.style.transitionDelay=D.nOpen?(.15+i*.08)+'s':'0s';b.style.width=(D.nOpen?b.dataset.w:0)+'%'}))}
 $('nRing').onclick=$('nExp').onclick=toggleNut;$('nRing').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggleNut()}};
-function renderNutrition(){renderQuick();
+/* Yesterday and earlier days: summary bar, expandable to full numbers and meals */
+const DOPEN=new Set();let EOPEN=false;
+const keyDate=k=>{const [y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
+const CHEV='<svg class="i" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
+function dayBlock(k,label){const m=D.meals[k]||[],r=calc(),kc=sum(m,'kcal'),pr=sum(m,'prot'),cb=sum(m,'carbs'),ft=sum(m,'fat'),op=DOPEN.has(k),pc=(a,b)=>Math.min(100,b?a/b*100:0);
+  const bar=(lab,a,b,u)=>`<b>${lab}</b> <small>${fmt(a)} / ${fmt(b)} ${u}</small><div class="bar"><i data-w="${pc(a,b)}" style="width:${op?pc(a,b):0}%"></i></div>`;
+  return `<div class="dblk${op?' open':''}"><button type="button" class="dh${m.length?'':' nob'}" ${m.length?`data-dopen="${k}" aria-expanded="${op}"`:'disabled'}><div><b>${label}</b><br><small>${fmt(kc)} / ${fmt(r.kcal)} kcal · ${m.length} meal${m.length===1?'':'s'}</small><div class="bar"><i style="width:${pc(kc,r.kcal)}%"></i></div></div>${m.length?CHEV:''}</button>
+    ${m.length?`<div class="dmd"><div><div class="in">${bar('Protein',pr,r.prot,'g')}${bar('Carbs',cb,r.carbs,'g')}${bar('Fat',ft,r.fat,'g')}
+      <ul class="dml">${m.map(x=>`<li><b>${esc(x.name)}</b><br><small>${x.kcal} kcal · ${x.prot||0} g protein${x.carbs||x.fat?` · ${x.carbs||0} g carbs · ${x.fat||0} g fat`:''} · ${clock(x.t)}</small>${x.items&&x.items.length?`<ul>${x.items.map(it=>`<li>${esc(it.name)}${it.grams?` · ${Math.round(+it.grams||0)} g`:''}${it.kcal?` · ${Math.round(+it.kcal||0)} kcal`:''}</li>`).join('')}</ul>`:''}</li>`).join('')}</ul></div></div></div>`:''}</div>`}
+function renderDays(){const now=new Date(),yk=dayKey(now.getTime()-864e5),tk=dayKey(now.getTime());
+  $('dYest').innerHTML=dayBlock(yk,'Yesterday');
+  const old=Object.keys(D.meals).filter(k=>k!==tk&&k!==yk&&(D.meals[k]||[]).length&&keyDate(k)<now).sort((a,b)=>keyDate(b)-keyDate(a));
+  const lab=k=>{const d=keyDate(k);return d.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'short',...(d.getFullYear()!==now.getFullYear()?{year:'numeric'}:{})})};
+  $('dEarly').innerHTML=`<div class="${EOPEN?'open':''}"><button type="button" class="dh${old.length?'':' nob'}" ${old.length?`data-early="1" aria-expanded="${EOPEN}"`:'disabled'}><div><b>Earlier</b><br><small>${old.length?old.length+' tracked day'+(old.length===1?'':'s'):'No earlier days yet'}</small></div>${old.length?CHEV:''}</button>
+    ${old.length?`<div class="dmd"><div><div class="in">${old.map(k=>dayBlock(k,lab(k))).join('')}</div></div></div>`:''}</div>`}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-dopen],[data-early]');if(!b)return;const box=b.parentNode;
+  if(b.dataset.early){EOPEN=!EOPEN;box.classList.toggle('open',EOPEN);b.setAttribute('aria-expanded',EOPEN);return}
+  const k=b.dataset.dopen,on=!DOPEN.has(k);on?DOPEN.add(k):DOPEN.delete(k);box.classList.toggle('open',on);b.setAttribute('aria-expanded',on);
+  box.querySelectorAll(':scope>.dmd .bar i').forEach((x,i)=>{x.style.transitionDelay=on?(.12+i*.07)+'s':'0s';requestAnimationFrame(()=>x.style.width=(on?x.dataset.w:0)+'%')})});
+function renderNutrition(){renderQuick();renderDays();
   const r=calc(),m=todayMeals(),kc=sum(m,'kcal'),pr=sum(m,'prot');
   $('nTitle').textContent=D.profile.goal==='muscle'?'Lean bulk targets':'Cut targets';
   $('kKcal').textContent=fmt(kc);$('kGoal').textContent='of '+fmt(r.kcal)+' kcal';$('kRing').style.strokeDashoffset=ringOff(kc/r.kcal);
