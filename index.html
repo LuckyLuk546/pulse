@@ -353,7 +353,7 @@ header>div{max-width:520px;margin:0 auto;display:flex;justify-content:space-betw
 .gmload{height:240px;display:flex;align-items:center;justify-content:center}
 #g3d{display:none;background:var(--card);border-radius:18px;margin-top:12px;overflow:hidden;width:100%}
 .g3host{width:100%;aspect-ratio:1/1}
-.g3bar{display:flex;align-items:center;gap:8px;padding:6px 8px 8px}.g3bar span{flex:1;text-align:center;font-size:12px;color:var(--mute)}.g3bar button{width:40px;min-height:36px;padding:0;font-size:15px}
+.g3bar{display:flex;align-items:center;gap:8px;padding:6px 8px 8px}.g3bar span{flex:1;text-align:center;font-size:12px;color:var(--mute)}.g3bar button{width:44px;min-height:40px;padding:0;display:grid;place-content:center}.g3bar button svg{width:22px;height:22px;fill:currentColor}.g3bar button svg.st{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 #g3d.on{display:block}#g3d figure{margin:0}#g3d img{width:100%;display:block}#g3d figcaption{font-size:12px;font-weight:800;color:var(--mute);letter-spacing:.04em}
 .gcred{display:block;margin-top:14px;font-size:12px;color:var(--mute)}.gcred a{color:var(--mute)}
 </style>
@@ -1104,17 +1104,18 @@ function openGuide(id){
 }
 /* 3D version: live animated model you can rotate; the flat drawing stays as placeholder and fallback */
 let G3V=null,G3N=0;
+const G3PA='<svg viewBox="0 0 24 24"><rect x="6" y="5" width="4.2" height="14" rx="1.3"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.3"/></svg>',G3PL='<svg viewBox="0 0 24 24"><path d="M8 5.5v13a1 1 0 0 0 1.5.9l10.2-6.5a1 1 0 0 0 0-1.7L9.5 4.6A1 1 0 0 0 8 5.5z"/></svg>';
 function show3D(id,M,props,main,also,flat){
   const box=document.getElementById('g3d'),svg=document.getElementById('gFig'),wrap=svg.parentNode,ld=document.getElementById('gLoad'),n=++G3N;
   if(G3V){G3V.stop();G3V=null}
   /* loading circle until the 3D model is ready; the flat drawings only appear if 3D fails */
   box.classList.remove('on');svg.style.display='none';wrap.classList.add('loading');ld.hidden=false;
   const fallback=()=>{if(n!==G3N)return;box.classList.remove('on');box.style.visibility='';box.style.position='';svg.style.display='';wrap.classList.remove('loading');ld.hidden=true;document.getElementById('gBody').innerHTML=flat};
-  box.innerHTML='<div class="g3host"></div><div class="g3bar"><button type="button" id="g3p" aria-label="Pause">❚❚</button><span>Drag to rotate · pinch to zoom</span><button type="button" id="g3r" aria-label="Reset view">⟲</button></div>';
+  box.innerHTML='<div class="g3host"></div><div class="g3bar"><button type="button" id="g3p" aria-label="Pause"><svg viewBox="0 0 24 24"><rect x="6" y="5" width="4.2" height="14" rx="1.3"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.3"/></svg></button><span>Drag to rotate · pinch to zoom</span><button type="button" id="g3r" aria-label="Reset view"><svg viewBox="0 0 24 24" class="st"><path d="M4.5 12a7.5 7.5 0 1 0 2.3-5.4"/><path d="M4.5 3.8v4.4h4.4"/></svg></button></div>';
   box.classList.add('on');box.style.visibility='hidden';box.style.position='absolute';
   import('./guide3d.js').then(m=>m.renderMuscles('body.glb',main||[],also||[]).then(im=>{if(n!==G3N)return;const f=document.querySelectorAll('#gBody figure');im.forEach((u,i)=>{if(f[i])f[i].innerHTML=`<img src="${u}" alt="">`+f[i].querySelector('figcaption').outerHTML})},()=>{if(n===G3N)document.getElementById('gBody').innerHTML=flat}).then(()=>m)).then(m=>m.startViewer(box.querySelector('.g3host'),'body.glb',M,props,gik,gpose)).then(v=>{
     if(n!==G3N){v.stop();return}G3V=v;box.style.visibility='';box.style.position='';wrap.classList.remove('loading');ld.hidden=true;
-    const pb=document.getElementById('g3p');pb.onclick=()=>{const p=v.pause();pb.textContent=p?'▶':'❚❚';pb.setAttribute('aria-label',p?'Play':'Pause')};
+    const pb=document.getElementById('g3p');pb.onclick=()=>{const p=v.pause();pb.innerHTML=p?G3PL:G3PA;pb.setAttribute('aria-label',p?'Play':'Pause')};
     document.getElementById('g3r').onclick=()=>v.reset();
   }).catch(fallback);
 }
