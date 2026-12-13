@@ -282,9 +282,10 @@ header>div{max-width:520px;margin:0 auto;display:flex;justify-content:space-betw
     <small style="display:block">Outside Claude the app uses Google Gemini. Get a free API key at aistudio.google.com (Get API key). The key stays on this phone.</small>
     <div class="pf2"><label for="gKey">Gemini API key</label><input id="gKey" type="password" autocomplete="off" placeholder="Paste your key">
     <label for="gModel">Model</label><input id="gModel" placeholder="gemini-flash-latest"></div></div>
-  <div class="card" id="syCard"><b>Cloud backup (GitHub)</b><small style="display:block">Saves your data to a private GitHub repo of your own, so it survives reinstalling the app or a new phone.</small>
-    <div id="syOff"><label for="syRepo" style="margin-top:10px;display:block">Repo (owner/name)</label><input id="syRepo" placeholder="LuckyLuk546/pulse-data" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <div class="card" id="syCard"><b>Cloud backup</b><small style="display:block">Your data is encrypted with your passphrase and saved to GitHub, so it survives reinstalling the app or a new phone. Without the passphrase nobody can read it, not even you, so write it down.</small>
+    <div id="syOff"><label for="syRepo" style="margin-top:10px;display:block">Repo (owner/name)</label><input id="syRepo" value="LuckyLuk546/pulse" autocomplete="off" autocapitalize="off" spellcheck="false">
       <label for="syTok" style="margin-top:8px;display:block">Access token</label><input id="syTok" type="password" placeholder="github_pat_…" autocomplete="off">
+      <label for="syPass" style="margin-top:8px;display:block">Passphrase</label><input id="syPass" type="password" placeholder="At least 8 characters" autocomplete="new-password">
       <div class="row" style="margin-top:10px"><button type="button" id="syConn" class="go">Connect</button></div></div>
     <div id="syOn" hidden><p style="margin:10px 0 6px"><small id="syInfo"></small></p>
       <div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" id="syNow">Save now</button><button type="button" id="syGet">Restore from GitHub</button><button type="button" id="syOut">Disconnect</button></div></div>
@@ -1318,37 +1319,54 @@ $('tX').onclick=closeTimer;
 $('bkCopy').onclick=async()=>{const t=JSON.stringify(D);try{await navigator.clipboard.writeText(t);$('bkMsg').textContent='Copied. Paste it into the other app.'}catch(e){$('bkTxt').value=t;$('bkTxt').select();$('bkMsg').textContent='Copy the text in the box above.'}};
 $('bkLoad').onclick=()=>{try{const d=JSON.parse($('bkTxt').value);if(!d||!d.v||!d.session)throw 0;D=d;if(!D.wlog)D.wlog=[];if(!D.log)D.log=[];if(!D.sessions)D.sessions=[];if(!D.lifts)D.lifts={};if(!D.session.sets)D.session.sets={};save();$('bkTxt').value='';$('bkMsg').textContent='Restored.';show()}catch(e){$('bkMsg').textContent='That does not look like a Pulse backup.'}};
 
-/* Cloud backup to the user's own private GitHub repo. The token stays on this phone only (not in the backup). */
-const SYK='pulse_sync';let SY=null;try{SY=JSON.parse(localStorage.getItem(SYK)||'null')}catch(e){}
-const b64e=t=>{const b=new TextEncoder().encode(t);let s='';for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode.apply(null,b.subarray(i,i+8192));return btoa(s)};
-const b64d=t=>new TextDecoder().decode(Uint8Array.from(atob(t.replace(/\s/g,'')),c=>c.charCodeAt(0)));
-async function gh(path,opt={}){const r=await fetch('https://api.github.com/repos/'+SY.repo+'/contents/'+path,{...opt,headers:{Authorization:'Bearer '+SY.tok,Accept:'application/vnd.github+json',...(opt.headers||{})}});
-  if(r.status===404&&!opt.method)return null;if(!r.ok){const e=new Error('GitHub '+r.status);e.status=r.status;throw e}return r.json()}
+/* Cloud backup: encrypted with the user's passphrase (AES-GCM) and kept on a separate "pulse-data" branch of the app's
+   GitHub repo, so it never touches the app itself. The file name is derived from the passphrase, so it reveals nothing.
+   Token and passphrase stay on this phone only. */
+const SYK='pulse_sync',SYB='pulse-data';let SY=null;try{SY=JSON.parse(localStorage.getItem(SYK)||'null');if(SY&&!SY.pass)SY=null}catch(e){}
+const enc=new TextEncoder(),dec=new TextDecoder();
+const b64e=u=>{let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s)};
+const b64d=t=>Uint8Array.from(atob(t.replace(/\s/g,'')),c=>c.charCodeAt(0));
+async function pbk(pass,salt,len){const k=await crypto.subtle.importKey('raw',enc.encode(pass),'PBKDF2',false,['deriveBits']);return new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt,iterations:210000},k,len))}
+async function fileId(pass){const h=await pbk(pass,enc.encode('pulse-file-id'),96);return [...h].map(x=>x.toString(16).padStart(2,'0')).join('')}
+async function seal(obj,pass){const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+  const key=await crypto.subtle.importKey('raw',await pbk(pass,salt,256),'AES-GCM',false,['encrypt']);
+  const c=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(JSON.stringify(obj))));return JSON.stringify({pulse:1,s:b64e(salt),i:b64e(iv),c:b64e(c)})}
+async function unseal(txt,pass){const f=JSON.parse(txt);const key=await crypto.subtle.importKey('raw',await pbk(pass,b64d(f.s),256),'AES-GCM',false,['decrypt']);
+  return JSON.parse(dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64d(f.i)},key,b64d(f.c))))}
+async function ghx(url,opt={}){const r=await fetch('https://api.github.com/repos/'+SY.repo+url,{...opt,headers:{Authorization:'Bearer '+SY.tok,Accept:'application/vnd.github+json',...(opt.body?{'Content-Type':'application/json'}:{})}});
+  if(r.status===404&&(!opt.method||opt.method==='GET'))return null;if(!r.ok){const e=new Error('GitHub '+r.status);e.status=r.status;throw e}return r.json()}
+const fpath=()=>'backups/'+SY.id+'.json';
+const getFile=()=>ghx('/contents/'+fpath()+'?ref='+SYB);
+async function ensureBranch(){if(await ghx('/git/ref/heads/'+SYB))return;/* new branch with no history from the app */
+  const t=await ghx('/git/trees',{method:'POST',body:JSON.stringify({tree:[{path:'README.md',mode:'100644',type:'blob',content:'Encrypted Pulse backups. Only readable with the owner\'s passphrase.\n'}]})});
+  const c=await ghx('/git/commits',{method:'POST',body:JSON.stringify({message:'Pulse backups',tree:t.sha,parents:[]})});
+  await ghx('/git/refs',{method:'POST',body:JSON.stringify({ref:'refs/heads/'+SYB,sha:c.sha})})}
 const syMsg=t=>{$('syMsg').textContent=t};
-function syView(){$('syOff').hidden=!!SY;$('syOn').hidden=!SY;if(SY)$('syInfo').textContent=`Connected to ${SY.repo}. `+(SY.last?'Last saved '+new Date(SY.last).toLocaleString():'Not saved yet.')}
+function syView(){$('syOff').hidden=!!SY;$('syOn').hidden=!SY;if(SY)$('syInfo').textContent=`Encrypted backup in ${SY.repo}. `+(SY.last?'Last saved '+new Date(SY.last).toLocaleString():'Not saved yet.')}
+const syErr=e=>e&&(e.status===401||e.status===403)?'GitHub refused the token. It needs Contents: Read and write on this repo.':e&&e.status===404?'Repo not found, or the token has no access to it.':'Could not reach GitHub. It will try again later.';
 let syBusy=false,syTimer=null;
 async function syPush(why){if(!SY||syBusy||!navigator.onLine)return;syBusy=true;
-  try{const cur=await gh('pulse-data.json');const body={message:'Pulse backup ('+why+')',content:b64e(JSON.stringify(D))};if(cur)body.sha=cur.sha;
-    await gh('pulse-data.json',{method:'PUT',body:JSON.stringify(body),headers:{'Content-Type':'application/json'}});
-    SY.last=Date.now();localStorage.setItem(SYK,JSON.stringify(SY));syView();if(why==='manual')syMsg('Saved to GitHub.')}
-  catch(e){syMsg(e.status===401||e.status===403?'GitHub refused the token. Check that it can write to this repo.':e.status===404?'Repo not found. Check the name and the token access.':'Could not reach GitHub. It will try again later.')}
-  finally{syBusy=false}}
+  try{const cur=await getFile();const body={message:'backup',branch:SYB,content:b64e(enc.encode(await seal(D,SY.pass)))};if(cur)body.sha=cur.sha;
+    await ghx('/contents/'+fpath(),{method:'PUT',body:JSON.stringify(body)});
+    SY.last=Date.now();localStorage.setItem(SYK,JSON.stringify(SY));syView();if(why==='manual')syMsg('Saved (encrypted).')}
+  catch(e){syMsg(syErr(e))}finally{syBusy=false}}
 /* save automatically a little while after changes, at most every 10 minutes, and when the app is closed */
 function syQueue(){if(!SY)return;clearTimeout(syTimer);const wait=Math.max(20000,600000-(Date.now()-(SY.last||0)));syTimer=setTimeout(()=>syPush('auto'),wait)}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&SY&&D._dirty){D._dirty=0;syPush('auto')}});
-$('syConn').onclick=async()=>{const repo=$('syRepo').value.trim().replace(/^https?:\/\/github.com\//,'').replace(/\.git$/,''),tok=$('syTok').value.trim();
+$('syConn').onclick=async()=>{const repo=$('syRepo').value.trim().replace(/^https?:\/\/github.com\//,'').replace(/\.git$/,'').replace(/\/$/,''),tok=$('syTok').value.trim(),pass=$('syPass').value;
   if(!/^[\w.-]+\/[\w.-]+$/.test(repo)||!tok){syMsg('Enter the repo as owner/name and paste your token.');return}
-  SY={repo,tok};syMsg('Checking…');try{const r=await fetch('https://api.github.com/repos/'+repo,{headers:{Authorization:'Bearer '+tok,Accept:'application/vnd.github+json'}});
-    if(!r.ok)throw r.status;const j=await r.json();if(!j.private&&!confirm('This repo is public, so anyone could read your data. Use it anyway?')){SY=null;syMsg('');return}
-    localStorage.setItem(SYK,JSON.stringify(SY));$('syTok').value='';syView();
-    const cur=await gh('pulse-data.json');syMsg(cur?'Connected. A backup already exists there: tap Restore to load it, or Save now to replace it.':'Connected.');if(!cur)syPush('first')}
-  catch(e){SY=null;syMsg(e===401?'GitHub refused the token.':e===404?'Repo not found, or the token has no access to it.':'Could not reach GitHub.')}};
+  if(pass.length<8){syMsg('Pick a passphrase of at least 8 characters.');return}
+  syMsg('Connecting…');try{SY={repo,tok,pass,id:await fileId(pass)};await ensureBranch();const cur=await getFile();
+    localStorage.setItem(SYK,JSON.stringify(SY));$('syTok').value='';$('syPass').value='';syView();
+    syMsg(cur?'Connected. A backup for this passphrase already exists: tap Restore to load it, or Save now to replace it.':'Connected. Your data is now backed up, encrypted.');if(!cur)syPush('first')}
+  catch(e){SY=null;syMsg(syErr(e))}};
 $('syNow').onclick=()=>{syMsg('Saving…');syPush('manual')};
 $('syOut').onclick=()=>{SY=null;localStorage.removeItem(SYK);syView();syMsg('Disconnected. Your data on this phone is unchanged.')};
 $('syGet').onclick=async()=>{if(!confirm('Replace the data on this phone with the backup from GitHub?'))return;syMsg('Loading…');
-  try{const cur=await gh('pulse-data.json');if(!cur){syMsg('No backup found in the repo yet.');return}
-    const d=JSON.parse(b64d(cur.content));if(!d||!d.v||!d.session)throw 0;$('bkTxt').value=JSON.stringify(d);$('bkLoad').click();$('bkTxt').value='';syMsg('Restored from GitHub.')}
-  catch(e){syMsg('Could not restore: '+(e&&e.status?'GitHub '+e.status:'the backup looks broken.'))}};
+  try{const cur=await getFile();if(!cur){syMsg('No backup found for this passphrase yet.');return}
+    let d;try{d=await unseal(dec.decode(b64d(cur.content)),SY.pass)}catch(e){syMsg('Could not unlock the backup. Wrong passphrase?');return}
+    if(!d||!d.v||!d.session)throw 0;$('bkTxt').value=JSON.stringify(d);$('bkLoad').click();$('bkTxt').value='';syMsg('Restored from GitHub.')}
+  catch(e){syMsg('Could not restore: '+(e&&e.status?syErr(e):'the backup looks broken.'))}};
 syView();if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 
 /* Installed app: offline cache + updates */
