@@ -161,6 +161,10 @@ header>div{max-width:520px;margin:0 auto;display:flex;justify-content:space-betw
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .chips button{background:transparent;border:1px solid var(--nut);color:var(--nut);font-weight:700}
 #meals{list-style:none;margin:0;padding:0}
+.eday{margin:12px 0 4px}.eday>button{display:flex;align-items:center;gap:10px;width:100%;background:var(--bg);border:1px solid var(--line);padding:10px 14px;font-weight:700;text-align:left}
+.eday>button span{flex:1}.eday>button small{color:var(--nut);font-weight:800}.eday svg{color:var(--nut)}
+.dchips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.dchips button{background:transparent;border:1px solid var(--line);padding:8px 12px;font-weight:700}
+.dchips button.on{background:var(--nut);border-color:var(--nut);color:#111}
 .dh{display:flex;align-items:center;gap:12px;width:100%;background:transparent;padding:0;text-align:left;font-weight:400;min-height:56px}
 .dh>div{flex:1;min-width:0}.dh .bar{margin:6px 0 2px}
 .dh svg{flex:none;color:var(--nut);transition:transform .4s cubic-bezier(.2,.8,.2,1)}
@@ -1288,6 +1292,7 @@ $('aiGo').onclick=async()=>{
   const prompt=`You estimate the calories and macros of a meal for a fitness log.
 ${aiBlob?'Use the photo to judge food types and portion sizes (compare with the plate, cutlery and hands).':'There is no photo; work from the description only.'}
 The user's note: """${desc||'(no note)'}"""
+If the photo shows packaging, a box, a nutrition label or a brand and product name, read it: use the label's own values (per 100 g or per serving) and the amount eaten, and say in the note that you used the label. If only the brand and product are visible, use your knowledge of that product's label.
 Rules: if the note gives weights or counts, trust them over the photo. Include likely hidden calories such as cooking oil, butter, dressing and sauce. Use typical values for cooked food. Be realistic, not optimistic.
 Reply with JSON only, in this shape:
 {"name":"short meal name in English","items":[{"name":"food","grams":0,"kcal":0}],"kcal":0,"protein_g":0,"carbs_g":0,"fat_g":0,"confidence":"low|medium|high","note":"one short sentence on what affects accuracy most"}`;
@@ -1300,6 +1305,7 @@ Reply with JSON only, in this shape:
   }
   $('aiGo').disabled=false;$('aiGo').textContent='Estimate calories';
 };
+const dayLabel=o=>{if(!o)return 'Today';if(o===1)return 'Yesterday';const d=new Date();d.setDate(d.getDate()-o);return d.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'short'})};
 function renderEst(){
   const r=aiRes;
   $('aiOut').innerHTML=`<div class="est">
@@ -1308,9 +1314,16 @@ function renderEst(){
     <ul>${r.items.map(i=>`<li>${esc(i.name)}${i.grams?` · ${num(i.grams)} g`:''} · ${num(i.kcal)} kcal</li>`).join('')}</ul>
     ${r.note?`<small>${esc(r.note)}</small>`:''}
     <div class="f3"><div><label for="eK">Kcal</label><input id="eK" type="number" inputmode="numeric" value="${r.kcal}"></div><div><label for="eP">Protein</label><input id="eP" type="number" inputmode="numeric" value="${r.prot}"></div><div><label for="eC">Carbs</label><input id="eC" type="number" inputmode="numeric" value="${r.carbs}"></div><div><label for="eF">Fat</label><input id="eF" type="number" inputmode="numeric" value="${r.fat}"></div></div>
+    <div class="eday"><button type="button" id="eDayB" aria-expanded="false"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg><span id="eDayL">Add to today</span><small>Change</small></button>
+      <div class="dchips" id="eDays" hidden>${[0,1,2,3].map(o=>`<button type="button" data-eoff="${o}"${o?'':' class="on"'}>${dayLabel(o)}</button>`).join('')}</div></div>
     <div class="row"><button id="eAdd" class="go" style="background:var(--nut)">Add meal</button><button id="eNo">Discard</button></div></div>`;
+  let eOff=0;
+  $('eDayB').onclick=()=>{const h=$('eDays'),o=h.hidden;h.hidden=!o;$('eDayB').setAttribute('aria-expanded',o)};
+  $('eDays').onclick=e=>{const b=e.target.closest('[data-eoff]');if(!b)return;eOff=+b.dataset.eoff;
+    $('eDays').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));$('eDayL').textContent='Add to '+(eOff?dayLabel(eOff):'today');$('eDays').hidden=true;$('eDayB').setAttribute('aria-expanded',false)};
   $('eAdd').onclick=()=>{
-    const k=dayKey(Date.now()),m={name:$('eN').value.trim()||r.name,kcal:num($('eK').value),prot:num($('eP').value),carbs:num($('eC').value),fat:num($('eF').value),ai:!r.manual,aiKcal:r.manual?undefined:r.kcal,items:r.items,t:Date.now()};(D.meals[k]=D.meals[k]||[]).push(m);remember(m);LOG('meal',m);
+    const when=new Date();when.setDate(when.getDate()-eOff);const t=when.getTime(),k=dayKey(t),m={name:$('eN').value.trim()||r.name,kcal:num($('eK').value),prot:num($('eP').value),carbs:num($('eC').value),fat:num($('eF').value),ai:!r.manual,aiKcal:r.manual?undefined:r.kcal,items:r.items,t};
+    (D.meals[k]=D.meals[k]||[]).push(m);D.meals[k].sort((a,b)=>a.t-b.t);if(eOff)flash('Added to '+dayLabel(eOff));remember(m);LOG('meal',m);
     save();clearAi();show();
   };
   $('eNo').onclick=clearAi;
