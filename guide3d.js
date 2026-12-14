@@ -99,8 +99,11 @@ function pose(mo,P,sg,gik,props){
       const hip=to2(wp('DEF-thigh'+side)),tgt=P[tk]||P.A;
       const [K,An]=gik(hip,tgt,L.th/s,L.sh/s,pk[kk]||pk.k||'f',kk+'3',sg);
       const dk=dir3(hip,K),da=dir3(K,An);
-      aim(B['DEF-thigh'+side],B['DEF-thigh'+side+'001'],dk);aim(B['DEF-thigh'+side+'001'],B['DEF-shin'+side],dk);
-      aim(B['DEF-shin'+side],B['DEF-shin'+side+'001'],da);aim(B['DEF-shin'+side+'001'],B['DEF-foot'+side],da);
+      if(mo.lh){/* legs out in front: fixed knee hinge so the legs never roll */
+        const h=new THREE.Vector3(mo.lh,0,0).applyQuaternion(pivot.quaternion);
+        for(const n of ['DEF-thigh'+side,'DEF-thigh'+side+'001'])aimH(B[n],dk,h);for(const n of ['DEF-shin'+side,'DEF-shin'+side+'001'])aimH(B[n],da,h)}
+      else{      aim(B['DEF-thigh'+side],B['DEF-thigh'+side+'001'],dk);aim(B['DEF-thigh'+side+'001'],B['DEF-shin'+side],dk);
+      aim(B['DEF-shin'+side],B['DEF-shin'+side+'001'],da);aim(B['DEF-shin'+side+'001'],B['DEF-foot'+side],da);}
       const fv=(side==='L'&&P.fa2!==undefined)?P.fa2:(P.fa||0);
       if(mo.frel){/* foot angle relative to the shin: 0 = right angle at the ankle, positive = toes pointed */
         const sz=da.z,sy=da.y,l=Math.hypot(sz,sy)||1,a=-sy/l,b=sz/l,th=fv*Math.PI/180;aim(B['DEF-foot'+side],B['DEF-toe'+side],new THREE.Vector3(0,-a*Math.sin(th)+b*Math.cos(th),a*Math.cos(th)+b*Math.sin(th)))}
