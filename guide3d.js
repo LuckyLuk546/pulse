@@ -120,12 +120,13 @@ function pose(mo,P,sg,gik,props){
       const h=armHinge(de,dg,side,torso0.clone().applyQuaternion(pivot.quaternion));
       for(const n of ['DEF-upper_arm'+side,'DEF-upper_arm'+side+'001'])aimH(B[n],de,h);for(const n of ['DEF-forearm'+side,'DEF-forearm'+side+'001'])aimH(B[n],dg,h)}
     if(mo.flat&&!front){/* hands flat on the floor: fingers point away from the feet, palm down */
-      aim(B['DEF-hand'+side],B['ORG-palm02'+side],new THREE.Vector3(0,-.12,-1));
+      const fz=Math.sign(G[0]-P.H[0])||1;
+      aim(B['DEF-hand'+side],B['ORG-palm02'+side],new THREE.Vector3(0,-.12,fz));
       const h=B['DEF-hand'+side];h.updateWorldMatrix(true,true);const ax=wp('ORG-palm02'+side).sub(wp('DEF-hand'+side)).normalize();
       const k=wp('ORG-palm04'+side).sub(wp('ORG-palm01'+side)),n=new THREE.Vector3().crossVectors(ax,k).multiplyScalar(side==='R'?1:-1);n.addScaledVector(ax,-n.dot(ax)).normalize();
       const T=new THREE.Vector3(0,-1,0);T.addScaledVector(ax,-T.dot(ax)).normalize();const ang=Math.atan2(new THREE.Vector3().crossVectors(n,T).dot(ax),n.dot(T));
       if(Math.abs(ang)>.05){const tw=B['DEF-forearm'+side+'001'];const rot=(b,a,v)=>{b.updateWorldMatrix(true,false);const r=new THREE.Quaternion().setFromAxisAngle(v,a);const wq=b.getWorldQuaternion(new THREE.Quaternion());const pq=b.parent.getWorldQuaternion(new THREE.Quaternion());b.quaternion.copy(pq.invert().multiply(r.multiply(wq)));b.updateWorldMatrix(false,true)};
-        if(tw){const fa=dg.clone().normalize();rot(tw,ang*.5,fa)}aim(h,B['ORG-palm02'+side],new THREE.Vector3(0,-.12,-1));
+        if(tw){const fa=dg.clone().normalize();rot(tw,ang*.5,fa)}aim(h,B['ORG-palm02'+side],new THREE.Vector3(0,-.12,fz));
         h.updateWorldMatrix(true,true);const ax2=wp('ORG-palm02'+side).sub(wp('DEF-hand'+side)).normalize(),k2=wp('ORG-palm04'+side).sub(wp('ORG-palm01'+side)),n2=new THREE.Vector3().crossVectors(ax2,k2).multiplyScalar(side==='R'?1:-1);
         n2.addScaledVector(ax2,-n2.dot(ax2)).normalize();const T2=new THREE.Vector3(0,-1,0);T2.addScaledVector(ax2,-T2.dot(ax2)).normalize();rot(h,Math.atan2(new THREE.Vector3().crossVectors(n2,T2).dot(ax2),n2.dot(T2)),ax2)}}
     else aim(B['DEF-hand'+side],B['ORG-palm02'+side],dg);
