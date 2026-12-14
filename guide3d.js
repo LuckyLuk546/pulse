@@ -134,7 +134,7 @@ function pose(mo,P,sg,gik,props){
         const c=new THREE.Vector3().crossVectors(de.clone().normalize(),dg.clone().normalize());if(c.lengthSq()>1e-8)h=c.normalize()}
       for(const n of ['DEF-upper_arm'+side,'DEF-upper_arm'+side+'001'])aimH(B[n],de,h);for(const n of ['DEF-forearm'+side,'DEF-forearm'+side+'001'])aimH(B[n],dg,h)}
     if(mo.flat&&!front){/* hands flat on the floor: fingers point away from the feet, palm down */
-      const fz=Math.sign(G[0]-P.H[0])||1;
+      const fz=mo.fz||Math.sign(G[0]-P.H[0])||1;
       aim(B['DEF-hand'+side],B['ORG-palm02'+side],new THREE.Vector3(0,-.03,fz));
       const h=B['DEF-hand'+side];h.updateWorldMatrix(true,true);const ax=wp('ORG-palm02'+side).sub(wp('DEF-hand'+side)).normalize();
       const k=wp('ORG-palm04'+side).sub(wp('ORG-palm01'+side)),n=new THREE.Vector3().crossVectors(ax,k).multiplyScalar(side==='R'?1:-1);n.addScaledVector(ax,-n.dot(ax)).normalize();
