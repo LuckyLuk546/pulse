@@ -117,6 +117,10 @@ function pose(mo,P,sg,gik,props){
     if(front){aim(B['DEF-upper_arm'+side],B['DEF-upper_arm'+side+'001'],de);aim(B['DEF-upper_arm'+side+'001'],B['DEF-forearm'+side],de);
       aim(B['DEF-forearm'+side],B['DEF-forearm'+side+'001'],dg);aim(B['DEF-forearm'+side+'001'],B['DEF-hand'+side],dg)}
     else{/* side view: the elbow hinge stays on the body's left-right axis, so the arm never rolls or twists */
+      if(props&&props.includes('wide')){/* wide grip: tilt the whole arm out to the side */
+        const ax=dir3([0,0],[1,0]).normalize(),c=(wp('DEF-upper_armR').x+wp('DEF-upper_armL').x)/2,sd=Math.sign(wp('DEF-upper_arm'+side).x-c);
+        const v=dir3(S,G),vp=v.clone().addScaledVector(ax,-v.dot(ax)),a=Math.asin(Math.min(.8,(.14/s)/Math.max(1e-6,vp.length())));
+        const q=new THREE.Quaternion().setFromAxisAngle(ax,a);if(Math.sign(v.clone().applyQuaternion(q).x)!==sd)q.setFromAxisAngle(ax,-a);de.applyQuaternion(q);dg.applyQuaternion(q)}
       let h=armHinge(de,dg,side,torso0.clone().applyQuaternion(pivot.quaternion));
       if(mo.flat){/* hands planted: the elbow always folds the same way, so keep the bend axis even when the arm is straight */
         const c=new THREE.Vector3().crossVectors(de.clone().normalize(),dg.clone().normalize());if(c.lengthSq()>1e-8)h=c.normalize()}
