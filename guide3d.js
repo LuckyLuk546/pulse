@@ -105,7 +105,7 @@ function pose(mo,P,sg,gik,props){
       else{      aim(B['DEF-thigh'+side],B['DEF-thigh'+side+'001'],dk);aim(B['DEF-thigh'+side+'001'],B['DEF-shin'+side],dk);
       aim(B['DEF-shin'+side],B['DEF-shin'+side+'001'],da);aim(B['DEF-shin'+side+'001'],B['DEF-foot'+side],da);}
       const fv=(side==='L'&&P.fa2!==undefined)?P.fa2:(P.fa||0);
-      if(mo.frel){/* foot angle relative to the shin: 0 = right angle at the ankle, positive = toes pointed */
+      if(mo.frel||(mo.frel2&&side==='L')){/* foot angle relative to the shin: 0 = right angle at the ankle, positive = toes pointed */
         const sz=da.z,sy=da.y,l=Math.hypot(sz,sy)||1,a=-sy/l,b=sz/l,th=fv*Math.PI/180;aim(B['DEF-foot'+side],B['DEF-toe'+side],new THREE.Vector3(0,-a*Math.sin(th)+b*Math.cos(th),a*Math.cos(th)+b*Math.sin(th)))}
       else{const fa=(fv-30)*Math.PI/180;aim(B['DEF-foot'+side],B['DEF-toe'+side],new THREE.Vector3(0,Math.sin(fa),Math.cos(fa)))}
       J[tk]=wp('DEF-foot'+side);
@@ -129,6 +129,10 @@ function pose(mo,P,sg,gik,props){
         const v=dir3(S,G),n=v.clone().normalize(),fold=Math.max(0,1-v.length()/((L.ua+L.fa)/s)),b=Math.min(1.35,fold*mo.flare);
         const c=(wp('DEF-upper_armR').x+wp('DEF-upper_armL').x)/2,sd=Math.sign(wp('DEF-upper_arm'+side).x-c);
         const q=new THREE.Quaternion().setFromAxisAngle(n,b);if(Math.sign(de.clone().applyQuaternion(q).x-de.x)!==sd)q.setFromAxisAngle(n,-b);de.applyQuaternion(q);dg.applyQuaternion(q)}
+      if(props&&props.includes('tog')){/* both hands on one handle: swing the whole arm in toward the middle, any body angle */
+        const c=(wp('DEF-upper_armR').x+wp('DEF-upper_armL').x)/2,sx=wp('DEF-upper_arm'+side).x-c,v=dir3(S,G),n=new THREE.Vector3(1,0,0).cross(v).normalize();
+        const a=Math.asin(Math.min(.95,((Math.abs(sx)-.05)/s)/Math.max(1e-6,v.length())));const q=new THREE.Quaternion().setFromAxisAngle(n,a);
+        if(Math.sign(v.clone().applyQuaternion(q).x)!==-Math.sign(sx))q.setFromAxisAngle(n,-a);de.applyQuaternion(q);dg.applyQuaternion(q)}
       let h=armHinge(de,dg,side,torso0.clone().applyQuaternion(pivot.quaternion));
       if(mo.flat){/* hands planted: the elbow always folds the same way, so keep the bend axis even when the arm is straight */
         const c=new THREE.Vector3().crossVectors(de.clone().normalize(),dg.clone().normalize());if(c.lengthSq()>1e-8)h=c.normalize()}
@@ -144,7 +148,7 @@ function pose(mo,P,sg,gik,props){
         h.updateWorldMatrix(true,true);const ax2=wp('ORG-palm02'+side).sub(wp('DEF-hand'+side)).normalize(),k2=wp('ORG-palm04'+side).sub(wp('ORG-palm01'+side)),n2=new THREE.Vector3().crossVectors(ax2,k2).multiplyScalar(side==='R'?1:-1);
         n2.addScaledVector(ax2,-n2.dot(ax2)).normalize();const T2=new THREE.Vector3(0,-1,0);T2.addScaledVector(ax2,-T2.dot(ax2)).normalize();rot(h,Math.atan2(new THREE.Vector3().crossVectors(n2,T2).dot(ax2),n2.dot(T2)),ax2)}}
     else aim(B['DEF-hand'+side],B['ORG-palm02'+side],dg);
-    J[tk]=to3(G,front).setX(front?to3(G,front).x:wp('DEF-hand'+side).x);
+    J[tk]=to3(G,front).setX(front?to3(G,front).x:wp('DEF-hand'+side).x);J['E'+tk]=wp('DEF-forearm'+side);
   }
   if(P.hd&&!front){const ax=new THREE.Vector3(1,0,0);for(const n of ['DEF-spine004','DEF-spine005']){const b=B[n];if(!b)continue;
     b.updateWorldMatrix(true,false);const wq=b.getWorldQuaternion(new THREE.Quaternion());const r=new THREE.Quaternion().setFromAxisAngle(ax,-P.hd*.5*Math.PI/180);
@@ -198,7 +202,7 @@ function buildProps(mo,P,props,J,nofloor){
   for(const tok of props){
     const m=tok.match(/^(\w+)(?:@(\w+))?(?::([\d.,-]+))?$/);if(!m)continue;
     const n=m[1],a=(m[3]||'').split(',').map(Number),at=m[2];
-    const pos=at==='Sb'?J.S.clone().addScaledVector(J.fwd,-.09).addScaledVector(J.up,.03):at==='H'?J.H.clone().addScaledVector(J.up,.12):null;
+    const pos=at==='Sn'?J.S.clone().addScaledVector(J.fwd,-.045).addScaledVector(J.up,.075):at==='Sb'?J.S.clone().addScaledVector(J.fwd,-.09).addScaledVector(J.up,.03):at==='H'?J.H.clone().addScaledVector(J.up,.12):null;
     if(n==='bar'){const c=pos||(J.grip?J.grip.clone().setX(0):hands[0].clone().add(hands[1]||hands[0]).multiplyScalar(.5));if(front)c.copy(hands[0]);
       const ax=new THREE.Vector3(1,0,0);const g=new THREE.Group();g.add(rod(c.clone().addScaledVector(ax,-.95),c.clone().addScaledVector(ax,.95),.016,MAT.steel));
       for(const sx of[-1,1]){const p=cyl(.2,.05,MAT.pc);p.position.copy(c).addScaledVector(ax,sx*.72);p.rotation.z=Math.PI/2;g.add(p)}G.add(g)}
@@ -209,16 +213,25 @@ function buildProps(mo,P,props,J,nofloor){
     else if(n==='db'||n==='kb'||n==='handle'){
       const list=at==='W1'?[J.W]:(front||!at||at==='W')?hands:[pos];
       for(const h of list){if(!h)continue;
-        if(n==='db'){const ax=front?new THREE.Vector3(0,0,1):(h.y<J.H.y+.05?new THREE.Vector3(0,0,1):new THREE.Vector3(1,0,0));G.add(rod(h.clone().addScaledVector(ax,-.12),h.clone().addScaledVector(ax,.12),.017,MAT.steel));for(const sx of[-1,1]){const p=cyl(.055,.07,MAT.pc);p.position.copy(h).addScaledVector(ax,sx*.1);p.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),ax);G.add(p)}}
+        if(n==='db'){let ax;if(front)ax=new THREE.Vector3(0,0,1);else if(props.includes('hammer')){const E=h===J.W2?J.EW2:J.EW;const fd=E?h.clone().sub(E).normalize():new THREE.Vector3(0,-1,0);ax=fd.clone().cross(new THREE.Vector3(1,0,0)).normalize();if(ax.z<0)ax.negate()}else{const e=Math.min(1,Math.max(0,(h.y-(J.H.y-.05))/.3)),k=e*e*(3-2*e);ax=new THREE.Vector3(k,0,1-k).normalize()}G.add(rod(h.clone().addScaledVector(ax,-.12),h.clone().addScaledVector(ax,.12),.017,MAT.steel));for(const sx of[-1,1]){const p=cyl(.055,.07,MAT.pc);p.position.copy(h).addScaledVector(ax,sx*.1);p.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),ax);G.add(p)}}
         else if(n==='kb'){const b=new THREE.Mesh(new THREE.SphereGeometry(.1,24,16),MAT.pc);b.position.copy(h).add(new THREE.Vector3(0,-.12,0));G.add(b);const t=new THREE.Mesh(new THREE.TorusGeometry(.055,.014,8,20,Math.PI),MAT.pc);t.position.copy(h).add(new THREE.Vector3(0,-.07,0));t.rotation.y=Math.PI/2;G.add(t)}
         else{const hh=a.length>1?p3(a[0],a[1]).setX(h.x):h;G.add(rod(hh.clone().add(new THREE.Vector3(-.07,0,0)),hh.clone().add(new THREE.Vector3(.07,0,0)),.02,MAT.pc))}
       }}
-    else if(n==='cable'||n==='band'){const an=p3(a[0],a[1]);for(const h of(front?[hands[0]]:hands)){const e=an.clone();if(!front)e.x=h.x;G.add(rod(h,e,n==='band'?.008:.005,n==='band'?MAT.band:MAT.steel))}
-      if(n==='cable'){const pu=new THREE.Mesh(new THREE.SphereGeometry(.035,12,8),MAT.eq);pu.position.copy(an);G.add(pu)}}
+    else if(n==='cable'||n==='band'){const an=p3(a[0],a[1]);for(const h of hands){if(!h)continue;const e=an.clone();if(!front)e.x=h.x;else{const c=J.H.x,d=Math.abs(an.x-c)||.08,sd=Math.sign(h.x-c)||1;e.x=c+(n==='cable'?-sd:sd)*d}G.add(rod(h,e,n==='band'?.008:.005,n==='band'?MAT.band:MAT.steel))}
+      if(n==='cable'){const pu=new THREE.Mesh(new THREE.SphereGeometry(.035,12,8),MAT.eq);pu.position.copy(an);G.add(pu);if(front){const p2=pu.clone();p2.position.x=2*J.H.x-an.x;G.add(p2)}}}
     else if(n==='bench'||n==='seat'){const w=n==='bench'?.16:.2;G.add(box(-w,w,Y(a[1])-.06,Y(a[1]),Z(a[0]),Z(a[2]),MAT.dark));for(const z of (n==='bench'?[Z(a[0])+.06,Z(a[2])-.06]:[(Z(a[0])+Z(a[2]))/2]))G.add(box(-.03,.03,0,Y(a[1])-.06,z-.03,z+.03,MAT.eq))}
     else if(n==='dbars'){for(const h of hands){G.add(rod(new THREE.Vector3(h.x,Y(a[1]),Z(a[0])-.15),new THREE.Vector3(h.x,Y(a[1]),Z(a[2])+.15),.02,MAT.steel))}}
     else if(n==='pbar'){const y=J.grip?J.grip.y:Y(a[1]),z=J.grip?J.grip.z:Z(100);G.add(rod(new THREE.Vector3(-.7,y,z),new THREE.Vector3(.7,y,z),.016,MAT.steel))}
     else if(n==='table'){G.add(box(-.45,.45,Y(a[1])-.035,Y(a[1]),Z(a[0]),Z(a[2]),MAT.dark));for(const x of[-.4,.4])for(const z of[Z(a[0])+.02,Z(a[2])-.06])G.add(box(x-.02,x+.02,0,Y(a[1])-.035,z,z+.04,MAT.eq))}
+    else if(n==='rower'){/* seat under the hips, foot stretcher, flywheel housing and chain to the handle */
+      const sy=Math.max(.1,J.H.y-.09);G.add(box(-.15,.15,.05,sy,J.H.z-.14,J.H.z+.14,MAT.dark));
+      const fz=Math.max(J.A?J.A.z:0,J.A2?J.A2.z:0)+.07,fy=Math.max(.12,(J.A?J.A.y:.2));const fp=box(-.17,.17,-.13,.13,-.015,.015,MAT.eq);fp.position.set(0,fy,fz);fp.rotation.x=-.5;G.add(fp);
+      const wz=Z(a[0]||168),wy=Y(a[1]||118);const fw=cyl(.2,.22,MAT.dark);fw.rotation.z=Math.PI/2;fw.position.set(0,wy,wz);G.add(fw);G.add(box(-.06,.06,.05,wy,wz-.04,wz+.04,MAT.eq));
+      const h0=hands[0],h1=hands[1]||hands[0],hc=h0.clone().add(h1).multiplyScalar(.5);G.add(rod(new THREE.Vector3(-.24,hc.y,hc.z),new THREE.Vector3(.24,hc.y,hc.z),.016,MAT.pc));G.add(rod(hc,new THREE.Vector3(0,wy,wz),.006,MAT.steel))}
+    else if(n==='ellip'){/* elliptical: base, a pad under each foot, a column and long handle arms */
+      G.add(box(-.2,.2,0,.06,Z(60),Z(152),MAT.dark));G.add(box(-.07,.07,0,Y(66),Z(146),Z(156),MAT.eq));G.add(box(-.16,.16,Y(70),Y(62),Z(144),Z(158),MAT.dark));
+      for(const f of [J.A,J.A2]){if(!f)continue;G.add(box(f.x-.07,f.x+.07,Math.max(.06,f.y-R3.L.ankle-.03),Math.max(.09,f.y-R3.L.ankle),f.z-.06,f.z+.2,MAT.eq))}
+      for(const h of hands){if(!h)continue;G.add(rod(h,new THREE.Vector3(h.x,Y(118),Z(150)),.018,MAT.steel))}}
     else if(n==='rail'||n==='tread'){G.add(box(-.18,.18,0,.05,Z(n==='rail'?a[0]:54),Z(n==='rail'?a[2]:150),MAT.dark))}
     else if(n==='door'){G.add(box(-.45,-.38,0,2.1,Z(a[0]),Z(a[0])+.08,MAT.eq));G.add(box(.38,.45,0,2.1,Z(a[0]),Z(a[0])+.08,MAT.eq))}
     else if(n==='mill'){const f=P.mc?((Math.atan2(P.mc[1],P.mc[0])/(2*Math.PI))%1+1)%1:0;
@@ -232,7 +245,7 @@ function buildProps(mo,P,props,J,nofloor){
     else if(n==='pedal'){const t=new THREE.Mesh(new THREE.TorusGeometry(12*s,.012,8,32),MAT.eq);t.position.set(0,Y(a[1]),Z(a[0]));t.rotation.y=Math.PI/2;G.add(t);G.add(box(-.03,.03,0,Y(a[1]),Z(a[0])-.02,Z(a[0])+.02,MAT.eq))}
     else if(n==='platform'){const A=J.A;const pl=box(-.25,.25,-.25,.25,0,.03,MAT.eq);pl.position.copy(A).addScaledVector(new THREE.Vector3(0,.3,.95).normalize(),.07);pl.rotation.x=-Math.PI/3.2;G.add(pl)}
     else if(n==='backrest'){const a1=J.H.clone().addScaledVector(J.fwd,-.14).addScaledVector(J.up,-.08),a2=J.S.clone().addScaledVector(J.fwd,-.14).addScaledVector(J.up,.12);const r=rod(a1,a2,.1,MAT.dark);r.scale.set(2.2,1,.6);G.add(r)}
-    else if(n==='rope'){const h=hands,th=J.ropeA!==undefined?J.ropeA:(J.H.y>R3.hipC.y+.05?Math.PI:0);const c=J.H.clone().addScaledVector(J.up,.32),R=.98;
+    else if(n==='rope'){const h=hands,th=J.ropeA!==undefined?J.ropeA:(J.H.y>R3.hipC.y+.05?Math.PI:0);const c=J.H.clone().addScaledVector(J.up,.32),R=1.28;
       const apex=c.clone().add(new THREE.Vector3(0,Math.cos(th)*R,Math.sin(th)*R*.55));if(apex.y<.01)apex.y=.01;
       const mid=k=>h[k].clone().lerp(apex,.55).add(new THREE.Vector3(h[k].x*.6,0,0));
       const crv=new THREE.CatmullRomCurve3([h[0],mid(0),apex,mid(1)||mid(0),h[1]||h[0]]);G.add(new THREE.Mesh(new THREE.TubeGeometry(crv,40,.006,6),MAT.band))}
