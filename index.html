@@ -434,7 +434,7 @@ header>div{max-width:520px;margin:0 auto;display:flex;justify-content:space-betw
   <div class="row"><button id="eqAll">Tick all</button><button id="eqX" class="go">Done</button></div>
 </div></div>
 
-<script>window.PULSEV='59';
+<script>window.PULSEV='60';
 {
 const $=id=>document.getElementById(id);
 const C=326.7,H=36e5,KEY='pulse_v2';
@@ -902,7 +902,7 @@ function gik(P,T,a,b,pick,key,sg){
 }
 /* Motions: poses A and B. H hip, t torso angle (90 = upright, 180 = head left), A/A2 ankles, W/W2 hands, fa foot angle. pk = knee/elbow bend picks */
 const MO={
- inclinepu:{grip:0,flat:1,frel:1,flare:2.2,A:{H:[81.7,95.7],t:44.0,A:[40,136],W:[112,108],fa:2,hd:15},B:{H:[93.4,113.3],t:23,A:[40,136],W:[112,108],fa:2,hd:20},pk:{e:'b',k:'u'},props:['step:104,110,142']},
+ inclinepu:{grip:0,flat:1,frel:1,A:{H:[83.0, 97.1],t:42.1,A:[40,136],W:[123,108],fa:2,hd:15},B:{H:[93.0, 112.4],t:24,A:[40,136],W:[123,108],fa:2,hd:20},pk:{e:'b',k:'u'},props:['step:117,110,155']},
  declinepu:{grip:0,flat:1,frel:1,A:{H:[97.9,105.0],t:-4.0,A:[40,103],W:[132,145],fa:-25,hd:15},B:{H:[95.7,117.1],t:-16.1,A:[40,103],W:[132,145],fa:-25,hd:20},pk:{e:'b',k:'u'},props:['step:20,112,58']},
  stepup:{period:1.8,grip:0.4,palm:'in',A:{H:[100,84],t:88,A:[100,142],A2:[100,142],W:[101,85]},B:{H:[106,70],t:88,A:[118,124],A2:[96,142],W:[107,71]},props:['step:106,129,150']},
  frontraise:{grip:0.5,A:{H:[100,84],t:90,A:[100,142],W:[106,86]},B:{H:[100,84],t:90,A:[100,142],W:[138,50]},pk:{e:'d'}},
