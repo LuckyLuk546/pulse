@@ -218,7 +218,7 @@ function buildProps(mo,P,props,J,nofloor){
     else if(n==='door'){G.add(box(-.45,-.38,0,2.1,Z(a[0]),Z(a[0])+.08,MAT.eq));G.add(box(.38,.45,0,2.1,Z(a[0]),Z(a[0])+.08,MAT.eq))}
     else if(n==='mill'){const f=P.mc?((Math.atan2(P.mc[1],P.mc[0])/(2*Math.PI))%1+1)%1:0;
       for(let j=-2;j<=4;j++){const top=123.4-j*13+f*13;let x0=102+j*22-f*22,x1=x0+22;x0=Math.max(x0,74);x1=Math.min(x1,138);if(x1-x0<.5||top>141.5)continue;
-        G.add(box(-.26,.26,Y(Math.min(142,top+13)),Y(top),Z(x0),Z(x1),MAT.dark))}
+        {const la=R3.L.ankle;G.add(box(-.26,.26,Math.max(0,Y(top+13)-la),Y(top)-la,Z(x0),Z(x1),MAT.dark))}}
       G.add(box(-.3,.3,0,Y(128),Z(138),Z(146),MAT.eq));
       for(const sx of[-1,1]){G.add(rod(new THREE.Vector3(sx*.3,Y(128),Z(142)),new THREE.Vector3(sx*.3,Y(80),Z(142)),.018,MAT.steel));G.add(rod(new THREE.Vector3(sx*.3,Y(80),Z(142)),new THREE.Vector3(sx*.3,Y(82),Z(118)),.018,MAT.steel))}}
     else if(n==='step'){G.add(box(-.3,.3,0,Y(a[1]),Z(a[0]),Z(a[2]),MAT.dark))}
