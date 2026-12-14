@@ -117,10 +117,11 @@ function pose(mo,P,sg,gik,props){
     if(front){aim(B['DEF-upper_arm'+side],B['DEF-upper_arm'+side+'001'],de);aim(B['DEF-upper_arm'+side+'001'],B['DEF-forearm'+side],de);
       aim(B['DEF-forearm'+side],B['DEF-forearm'+side+'001'],dg);aim(B['DEF-forearm'+side+'001'],B['DEF-hand'+side],dg)}
     else{/* side view: the elbow hinge stays on the body's left-right axis, so the arm never rolls or twists */
-      if(props&&(props.includes('wide')||props.includes('wide2'))){const w2=props.includes('wide2');/* wide grip: tilt the whole arm out to the side */
-        const ax=dir3([0,0],[1,0]).normalize(),c=(wp('DEF-upper_armR').x+wp('DEF-upper_armL').x)/2,sd=Math.sign(wp('DEF-upper_arm'+side).x-c);
-        const v=dir3(S,G),vp=v.clone().addScaledVector(ax,-v.dot(ax)),a=Math.asin(Math.min(w2?.97:.8,((w2?.22:.14)/s)/Math.max(1e-6,vp.length())));
-        const q=new THREE.Quaternion().setFromAxisAngle(ax,a);if(Math.sign(v.clone().applyQuaternion(q).x)!==sd)q.setFromAxisAngle(ax,-a);de.applyQuaternion(q);dg.applyQuaternion(q)}
+      if(props&&(props.includes('wide')||props.includes('wide2')||props.includes('narrow'))){/* grip width: tilt the whole arm out (wide) or in (narrow) around the body's long axis */
+        const ax=dir3([0,0],[1,0]).normalize(),c=(wp('DEF-upper_armR').x+wp('DEF-upper_armL').x)/2,sx=wp('DEF-upper_arm'+side).x-c,sd=Math.sign(sx);
+        const sh=props.includes('narrow')?-(Math.abs(sx)-.06):props.includes('wide2')?.22:.14,lim=props.includes('wide2')?.97:.8;
+        const v=dir3(S,G),vp=v.clone().addScaledVector(ax,-v.dot(ax)),a=Math.asin(Math.min(lim,(Math.abs(sh)/s)/Math.max(1e-6,vp.length())));
+        const want=sd*Math.sign(sh),q=new THREE.Quaternion().setFromAxisAngle(ax,a);if(Math.sign(v.clone().applyQuaternion(q).x-v.x)!==want)q.setFromAxisAngle(ax,-a);de.applyQuaternion(q);dg.applyQuaternion(q)}
       let h=armHinge(de,dg,side,torso0.clone().applyQuaternion(pivot.quaternion));
       if(mo.flat){/* hands planted: the elbow always folds the same way, so keep the bend axis even when the arm is straight */
         const c=new THREE.Vector3().crossVectors(de.clone().normalize(),dg.clone().normalize());if(c.lengthSq()>1e-8)h=c.normalize()}
@@ -141,13 +142,6 @@ function pose(mo,P,sg,gik,props){
   if(P.hd&&!front){const ax=new THREE.Vector3(1,0,0);for(const n of ['DEF-spine004','DEF-spine005']){const b=B[n];if(!b)continue;
     b.updateWorldMatrix(true,false);const wq=b.getWorldQuaternion(new THREE.Quaternion());const r=new THREE.Quaternion().setFromAxisAngle(ax,-P.hd*.5*Math.PI/180);
     const pq=b.parent.getWorldQuaternion(new THREE.Quaternion());b.quaternion.copy(pq.invert().multiply(r.multiply(wq)));b.updateWorldMatrix(false,true)}}
-  if(props&&props.includes('narrow'))for(const side of ['R','L']){
-    const ua=B['DEF-upper_arm'+side],sh=wp('DEF-upper_arm'+side),hd=wp('DEF-hand'+side),fwd=new THREE.Vector3(0,0,1).applyQuaternion(pivot.quaternion).normalize();
-    const v=hd.clone().sub(sh),ang=Math.atan2(-hd.x*.85,v.length())*(side==='R'?-1:1);
-    const r=new THREE.Quaternion().setFromAxisAngle(fwd,Math.sign(v.y)<0?ang:-ang);
-    ua.updateWorldMatrix(true,false);const wq=ua.getWorldQuaternion(new THREE.Quaternion());const pq=ua.parent.getWorldQuaternion(new THREE.Quaternion());
-    ua.quaternion.copy(pq.invert().multiply(r.multiply(wq)));ua.updateWorldMatrix(false,true);
-  }
   if(mo.palm==='in'&&!front)for(const side of ['R','L']){/* palms facing the body, thumbs up (running) */
     const h=B['DEF-hand'+side];h.updateWorldMatrix(true,true);const ax=wp('ORG-palm02'+side).sub(wp('DEF-hand'+side)).normalize();
     const k=wp('ORG-palm04'+side).sub(wp('ORG-palm01'+side));k.addScaledVector(ax,-k.dot(ax)).normalize();
