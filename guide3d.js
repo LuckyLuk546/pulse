@@ -210,7 +210,7 @@ function buildProps(mo,P,props,J,nofloor){
     else if(n==='bench'||n==='seat'){const w=n==='bench'?.16:.2;G.add(box(-w,w,Y(a[1])-.06,Y(a[1]),Z(a[0]),Z(a[2]),MAT.dark));for(const z of (n==='bench'?[Z(a[0])+.06,Z(a[2])-.06]:[(Z(a[0])+Z(a[2]))/2]))G.add(box(-.03,.03,0,Y(a[1])-.06,z-.03,z+.03,MAT.eq))}
     else if(n==='dbars'){for(const h of hands){G.add(rod(new THREE.Vector3(h.x,Y(a[1]),Z(a[0])-.15),new THREE.Vector3(h.x,Y(a[1]),Z(a[2])+.15),.02,MAT.steel))}}
     else if(n==='pbar'){const y=J.grip?J.grip.y:Y(a[1]),z=J.grip?J.grip.z:Z(100);G.add(rod(new THREE.Vector3(-.7,y,z),new THREE.Vector3(.7,y,z),.016,MAT.steel))}
-    else if(n==='table'){G.add(box(-.45,.45,Y(a[1])-.035,Y(a[1]),Z(a[0]),Z(a[2]),MAT.dark));for(const x of[-.4,.4])G.add(box(x-.02,x+.02,0,Y(a[1])-.035,Z(a[0]),Z(a[0])+.04,MAT.eq))}
+    else if(n==='table'){G.add(box(-.45,.45,Y(a[1])-.035,Y(a[1]),Z(a[0]),Z(a[2]),MAT.dark));for(const x of[-.4,.4])for(const z of[Z(a[0])+.02,Z(a[2])-.06])G.add(box(x-.02,x+.02,0,Y(a[1])-.035,z,z+.04,MAT.eq))}
     else if(n==='rail'||n==='tread'){G.add(box(-.18,.18,0,.05,Z(n==='rail'?a[0]:54),Z(n==='rail'?a[2]:150),MAT.dark))}
     else if(n==='door'){G.add(box(-.45,-.38,0,2.1,Z(a[0]),Z(a[0])+.08,MAT.eq));G.add(box(.38,.45,0,2.1,Z(a[0]),Z(a[0])+.08,MAT.eq))}
     else if(n==='step'){G.add(box(-.3,.3,0,Y(a[1]),Z(a[0]),Z(a[2]),MAT.dark))}
