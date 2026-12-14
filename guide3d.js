@@ -221,6 +221,7 @@ function buildProps(mo,P,props,J,nofloor){
         {const la=R3.L.ankle;G.add(box(-.26,.26,Math.max(0,Y(top+13)-la),Y(top)-la,Z(x0),Z(x1),MAT.dark))}}
       G.add(box(-.3,.3,0,Y(128),Z(138),Z(146),MAT.eq));
       for(const sx of[-1,1]){G.add(rod(new THREE.Vector3(sx*.3,Y(128),Z(142)),new THREE.Vector3(sx*.3,Y(80),Z(142)),.018,MAT.steel));G.add(rod(new THREE.Vector3(sx*.3,Y(80),Z(142)),new THREE.Vector3(sx*.3,Y(82),Z(118)),.018,MAT.steel))}}
+    else if(n==='wall'){G.add(box(-.5,.5,0,2.1,Z(a[0])-.06,Z(a[0]),MAT.eq))}
     else if(n==='step'){G.add(box(-.3,.3,0,Y(a[1]),Z(a[0]),Z(a[2]),MAT.dark))}
     else if(n==='bag'){const b=cyl(.17,1.05,MAT.bag);b.position.set(0,Y(57),Z(146));G.add(b);G.add(rod(new THREE.Vector3(0,Y(22),Z(146)),new THREE.Vector3(0,Y(0),Z(146)),.006,MAT.steel))}
     else if(n==='pedal'){const t=new THREE.Mesh(new THREE.TorusGeometry(12*s,.012,8,32),MAT.eq);t.position.set(0,Y(a[1]),Z(a[0]));t.rotation.y=Math.PI/2;G.add(t);G.add(box(-.03,.03,0,Y(a[1]),Z(a[0])-.02,Z(a[0])+.02,MAT.eq))}

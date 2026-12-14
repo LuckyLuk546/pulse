@@ -434,7 +434,7 @@ header>div{max-width:520px;margin:0 auto;display:flex;justify-content:space-betw
   <div class="row"><button id="eqAll">Tick all</button><button id="eqX" class="go">Done</button></div>
 </div></div>
 
-<script>window.PULSEV='53';
+<script>window.PULSEV='54';
 {
 const $=id=>document.getElementById(id);
 const C=326.7,H=36e5,KEY='pulse_v2';
@@ -474,7 +474,8 @@ const LIB=[
  ['dips','Dips','triceps','dip'],['pushdown','Triceps pushdown','triceps','cable'],['dbext','Overhead dumbbell extension','triceps','db'],['benchdip','Bench dips','triceps','bench'],['diamond','Diamond push-ups','triceps',''],
  ['bbcurl','Barbell curl','biceps','bb'],['dbcurl','Dumbbell curl','biceps','db'],['chin','Chin-ups','biceps','pull'],['bandcurl','Band curl','biceps','band'],
  ['calf','Standing calf raise','calves',''],
- ['hang','Hanging leg raise','core','pull'],['plank','Plank','core',''],['deadbug','Dead bug','core','']
+ ['hang','Hanging leg raise','core','pull'],['plank','Plank','core',''],['deadbug','Dead bug','core',''],
+ ['jumpsq','Jump squats','squat',''],['wallsit','Wall sit','squat',''],['dbsq','Dumbbell squat','squat','db'],['bwgm','Bodyweight good morning','hinge',''],['kbdead','Kettlebell deadlift','hinge','kb'],['kbrdl','Kettlebell Romanian deadlift','hinge','kb'],['widepu','Wide push-ups','hpush',''],['inclinepu','Incline push-ups','hpush',''],['declinepu','Decline push-ups','hpush',''],['railpull','Pull-ups on a bar or railing','vpull',''],['invrow','Inverted row (table or railing)','hpull',''],['splitsq','Split squats','lunge',''],['fwdlunge','Forward lunges','lunge',''],['stepup','Step-ups','lunge',''],['kblunge','Kettlebell reverse lunge','lunge','kb'],['kbstep','Kettlebell step-ups','lunge','kb'],['dbstep','Dumbbell step-ups','lunge','db'],['dbsplit','Dumbbell split squat','lunge','db'],['glutebr','Glute bridge','glutes',''],['yraise','Prone Y raises','lateral',''],['kblat','Kettlebell lateral raise','lateral','kb'],['dbfront','Dumbbell front raise','lateral','db'],['kbfront','Kettlebell front raise','lateral','kb'],['chairdip','Chair dips','triceps',''],['closepu','Close-grip push-ups','triceps',''],['kbext','Kettlebell overhead extension','triceps','kb'],['railchin','Chin-ups on a bar or railing','biceps',''],['hammer','Hammer curls','biceps','db'],['kbcurl','Kettlebell curl','biceps','kb'],['slcalf','Single-leg calf raise','calves',''],['dbcalf','Dumbbell calf raise','calves','db'],['kbcalf','Kettlebell calf raise','calves','kb'],['mtclimb','Mountain climbers','core',''],['legraise','Lying leg raises','core',''],['hollow','Hollow hold','core','']
 ];
 const COMPOUND=['squat','hinge','hpush','vpush','vpull','hpull'];
 const TPL={
@@ -487,7 +488,8 @@ const CLIB=[
  ['bag','Punching bag rounds','int','bag',120,60,5],['rope','Jump rope intervals','int','rope',60,30,8],['rowint','Rower intervals','int','row',60,60,6],
  ['bikeint','Bike sprints','int','bike',30,60,8],['runint','Run intervals','int','run|tread',60,60,6],['burpee','Burpee HIIT','int','',30,30,8],
  ['run','Easy run','steady','run'],['tread','Treadmill jog','steady','tread'],['bike','Easy bike','steady','bike'],['ellip','Elliptical','steady','ellip'],
- ['rowst','Steady row','steady','row'],['stairs','Stair climbing','steady','stairs'],['walk','Steady walk','steady','']
+ ['rowst','Steady row','steady','row'],['stairs','Stair climbing','steady','stairs'],['walk','Steady walk','steady',''],
+ ['highknee','High knees','int','',30,30,8],['shadow','Shadow boxing','int','',120,60,5],['stairint','Stair sprints','int','stairs',30,60,8]
 ];
 
 /* ---------- State ---------- */
@@ -900,6 +902,16 @@ function gik(P,T,a,b,pick,key,sg){
 }
 /* Motions: poses A and B. H hip, t torso angle (90 = upright, 180 = head left), A/A2 ankles, W/W2 hands, fa foot angle. pk = knee/elbow bend picks */
 const MO={
+ inclinepu:{grip:0,flat:1,frel:1,A:{H:[81.7, 95.7],t:44.0,A:[40, 136],W:[112, 108],fa:2,hd:15},B:{H:[85.6, 100.2],t:38.1,A:[40, 136],W:[112, 108],fa:2,hd:20},pk:{e:'b',k:'u'},props:['step:104,110,142']},
+ declinepu:{grip:0,flat:1,frel:1,A:{H:[97.9, 105.0],t:-4.0,A:[40, 101],W:[132, 145],fa:2,hd:15},B:{H:[95.7, 117.1],t:-16.1,A:[40, 101],W:[132, 145],fa:2,hd:20},pk:{e:'b',k:'u'},props:['step:20,112,58']},
+ stepup:{period:1.8,grip:0.4,palm:'in',A:{H:[100,84],t:88,A:[100,142],A2:[100,142],W:[101,85]},B:{H:[106,70],t:88,A:[118,124],A2:[96,142],W:[107,71]},props:['step:106,129,150']},
+ frontraise:{grip:0.5,A:{H:[100,84],t:90,A:[100,142],W:[106,86]},B:{H:[100,84],t:90,A:[100,142],W:[138,50]},pk:{e:'d'}},
+ legraise:{grip:0.3,A:{H:[100,137],t:180,A:[158,139],W:[97,140]},B:{H:[100,137],t:182,A:[113,81],W:[97,140]},pk:{k:'u',e:'d'}},
+ hollow:{grip:0.3,period:3,A:{H:[100,136],t:168,A:[156,126],W:[30,124]},B:{H:[100,136],t:166,A:[156,123],W:[30,121]},pk:{k:'u',e:'u'}},
+ yraise:{grip:0.3,A:{H:[100,136],t:5,A:[42,140],W:[173,141],hd:45},B:{H:[100,136],t:10,A:[42,140],W:[170,124],hd:50},pk:{k:'u',e:'u'}},
+ mtclimb:{grip:0,flat:1,frel:1,Ks:1,period:.17,A:{H:[104,117],t:19,A:[49,136],A2:[101,138],W:[140,145],fa:2,fa2:12,hd:15},B:{H:[104,117],t:19,A:[101,138],A2:[49,136],W:[140,145],fa:12,fa2:2,hd:15},K:[{H:[104,117],t:19,A:[49,136],A2:[101,138],W:[140,145],fa:2,fa2:12,hd:15},{H:[104,115],t:19,A:[70,121],A2:[70,121],W:[140,145],fa:8,fa2:8,hd:15},{H:[104,117],t:19,A:[101,138],A2:[49,136],W:[140,145],fa:12,fa2:2,hd:15},{H:[104,115],t:19,A:[70,121],A2:[70,121],W:[140,145],fa:8,fa2:8,hd:15}],pk:{e:'b',k:'f',k2:'f'}},
+ wallsit:{grip:0.3,period:3,A:{H:[84,113],t:90,A:[113,142],W:[104,112],hd:20},B:{H:[84,113.5],t:90,A:[113,142],W:[104,112.5],hd:20},pk:{k:'f'},props:['wall:76']},
+ jumpsq:{grip:0.4,A:{H:[100,84],t:90,A:[100,142],W:[104,86],fa:0},B:{H:[86,110],t:60,A:[100,142],W:[126,96],fa:0},K:[{H:[100,84],t:90,A:[100,142],W:[104,86],fa:0},{H:[86,110],t:60,A:[100,142],W:[126,96],fa:0},{H:[100,72],t:92,A:[100,130],W:[100,74],fa:25},{H:[88,106],t:66,A:[100,142],W:[124,92],fa:0}]},
  squat:{grip:0.35,A:{H:[100,84],t:90,A:[100,142],W:[136,52]},B:{H:[84,112],t:55,A:[100,142],W:[140,84]}},
  legpress:{A:{H:[78,112],t:125,A:[128,86],W:[86,118],fa:60},B:{H:[78,112],t:125,A:[110,92],W:[86,118],fa:60},pk:{k:'u',e:'d'},props:['seat:50,118,100','backrest','platform']},
  rdl:{grip:0.4,A:{H:[100,84],t:90,A:[100,142],W:[108,88]},B:{H:[92,84],t:18,A:[100,142],W:[126,110]}},
@@ -942,8 +954,47 @@ const MO={
  stairs:{Ks:1,palm:'in',period:0.085,grip:0.45,A:{H:[100,80.9],t:84,A:[108.0,123.4],A2:[86.0,136.4],fa:0,fa2:0,W:[96.0,78.9],W2:[110.0,73.9],hd:26,mc:[1.0,0.0]},B:{H:[100,80.9],t:84,A:[86.0,136.4],A2:[108.0,123.4],fa:0,fa2:0,W:[110.0,73.9],W2:[96.0,78.9],hd:26,mc:[1.0,-0.0]},K:[{H:[100,80.9],t:84,A:[108.0,123.4],A2:[86.0,136.4],fa:0,fa2:0,W:[96.0,78.9],W2:[110.0,73.9],hd:26,mc:[1.0,0.0]},{H:[100,83.3],t:84,A:[105.2,125.0],A2:[83.2,138.0],fa:0,fa2:0,W:[96.5,81.1],W2:[109.5,76.5],hd:26,mc:[0.7071,0.7071]},{H:[100,80],t:84,A:[102.5,126.7],A2:[81.7,136.5],fa:0,fa2:13.1,W:[98.1,77.3],W2:[107.9,73.7],hd:26,mc:[0.0,1.0]},{H:[100,80],t:84,A:[99.8,128.3],A2:[83.3,130.4],fa:0,fa2:10.9,W:[100.3,76.5],W2:[105.7,74.5],hd:26,mc:[-0.7071,0.7071]},{H:[100,80],t:84,A:[97.0,129.9],A2:[87.5,125.3],fa:0,fa2:8.8,W:[103.0,75.5],W2:[103.0,75.5],hd:26,mc:[-1.0,0.0]},{H:[100,80],t:84,A:[94.2,131.5],A2:[93.6,121.4],fa:0,fa2:6.6,W:[105.7,74.5],W2:[100.3,76.5],hd:26,mc:[-0.7071,-0.7071]},{H:[100,80],t:84,A:[91.5,133.2],A2:[100.3,119.0],fa:0,fa2:4.4,W:[107.9,73.7],W2:[98.1,77.3],hd:26,mc:[-0.0,-1.0]},{H:[100,80],t:84,A:[88.8,134.8],A2:[105.8,120.6],fa:0,fa2:2.2,W:[109.5,73.2],W2:[96.5,77.8],hd:26,mc:[0.7071,-0.7071]},{H:[100,80.9],t:84,A:[86.0,136.4],A2:[108.0,123.4],fa:0,fa2:0,W:[110.0,73.9],W2:[96.0,78.9],hd:26,mc:[1.0,-0.0]},{H:[100,83.3],t:84,A:[83.2,138.0],A2:[105.2,125.0],fa:0,fa2:0,W:[109.5,76.5],W2:[96.5,81.1],hd:26,mc:[0.7071,0.7071]},{H:[100,80],t:84,A:[81.7,136.5],A2:[102.5,126.7],fa:13.1,fa2:0,W:[107.9,73.7],W2:[98.1,77.3],hd:26,mc:[0.0,1.0]},{H:[100,80],t:84,A:[83.3,130.4],A2:[99.8,128.3],fa:10.9,fa2:0,W:[105.7,74.5],W2:[100.3,76.5],hd:26,mc:[-0.7071,0.7071]},{H:[100,80],t:84,A:[87.5,125.3],A2:[97.0,129.9],fa:8.8,fa2:0,W:[103.0,75.5],W2:[103.0,75.5],hd:26,mc:[-1.0,0.0]},{H:[100,80],t:84,A:[93.6,121.4],A2:[94.2,131.5],fa:6.6,fa2:0,W:[100.3,76.5],W2:[105.7,74.5],hd:26,mc:[-0.7071,-0.7071]},{H:[100,80],t:84,A:[100.3,119.0],A2:[91.5,133.2],fa:4.4,fa2:0,W:[98.1,77.3],W2:[107.9,73.7],hd:26,mc:[-0.0,-1.0]},{H:[100,80],t:84,A:[105.8,120.6],A2:[88.8,134.8],fa:2.2,fa2:0,W:[96.5,77.8],W2:[109.5,73.2],hd:26,mc:[0.7071,-0.7071]}],pk:{e:'d',e2:'d',k:'f',k2:'f'},props:['mill']},
  ellip:{loop:'sine',period:1.2,A:{H:[100,84],t:86,A:[116,134],A2:[86,138],W:[124,58],W2:[112,62]},B:{H:[100,84],t:86,A:[86,138],A2:[116,134],W:[112,62],W2:[124,58]},pk:{e:'d',e2:'d'},props:['handle']}
 };
+MO.shadow={...MO.bag,props:(MO.bag.props||[]).filter(p=>!/^bag/.test(p))};
 /* Exercises: [motion, extra props, main muscles, also works, steps] */
 const EXI={
+ jumpsq:['jumpsq',[],'quads glutes','calves hamstrings',['Squat down to about parallel, arms back.','Jump up as high as you can, swinging your arms.','Land softly and go straight into the next squat.']],
+ wallsit:['wallsit',[],'quads','glutes calves',['Back flat against a wall, feet out in front.','Slide down until your thighs are level with the floor.','Hold. Keep your knees over your ankles.']],
+ bwgm:['rdl',[],'hamstrings glutes','lowerback',['Stand tall, hands crossed on your chest.','Push your hips back with soft knees until your chest is near level.','Squeeze your glutes to stand back up.']],
+ widepu:['pushup',[],'chest','shoulders triceps',['Hands wider than your shoulders.','Lower your chest toward the floor, body straight.','Press back up.']],
+ closepu:['pushup',['narrow'],'triceps','chest shoulders',['Hands under your shoulders, elbows tight to your sides.','Lower until your chest nearly touches the floor.','Press back up, elbows staying in.']],
+ inclinepu:['inclinepu',[],'chest','shoulders triceps',['Hands on a sturdy chair, bench or step.','Body straight from heels to head.','Lower your chest to the edge and press back up.']],
+ declinepu:['declinepu',[],'chest shoulders','triceps abs',['Feet up on a chair or step, hands on the floor.','Keep your body straight, hips up.','Lower your head toward the floor and press back up.']],
+ railpull:['pullup',[],'lats','biceps upperback forearms',['Find a sturdy bar: a playground bar, a railing or a strong branch.','Hang with straight arms, palms away.','Pull your chest up to the bar and lower slowly.']],
+ railchin:['pullup',[],'biceps lats','forearms upperback',['Grip a sturdy bar or railing with palms facing you.','Pull your chin over the bar.','Lower all the way under control.'],{sup:1}],
+ invrow:['tablerow',[],'upperback lats','biceps',['Lie under a sturdy table or low railing and grip the edge.','Keep your body straight.','Pull your chest up, then lower slowly.']],
+ yraise:['yraise',[],'shoulders upperback','traps lowerback',['Lie face down, arms forward in a Y.','Lift your arms off the floor, thumbs up.','Hold for a second and lower slowly.']],
+ splitsq:['lunge',[],'quads glutes','hamstrings calves',['Stand in a long stride, back heel up.','Drop your back knee straight down toward the floor.','Push back up without moving your feet.']],
+ fwdlunge:['lunge',[],'quads glutes','hamstrings calves',['Stand tall.','Step forward and lower your back knee toward the floor.','Push back to the start and switch legs.']],
+ stepup:['stepup',[],'quads glutes','hamstrings calves',['Use a stair, step or sturdy chair.','Put your whole foot up and push through that heel to stand tall.','Step down slowly and switch legs.']],
+ glutebr:['bridge2',[],'glutes','hamstrings abs',['Lie on your back with both feet planted.','Push through your heels and lift your hips.','Squeeze at the top, lower slowly.']],
+ chairdip:['benchdip',[],'triceps','chest shoulders',['Hands on the edge of a sturdy chair behind you.','Bend your elbows and lower your hips toward the floor.','Press back up.']],
+ slcalf:['calf',[],'calves','',['Stand on one foot on the edge of a step.','Rise up on your toes as high as you can.','Lower your heel below the step. Switch feet.']],
+ mtclimb:['mtclimb',[],'abs','shoulders quads',['Start in a high plank.','Drive one knee toward your chest, then switch fast.','Keep your hips low and steady.']],
+ legraise:['legraise',[],'abs','obliques',['Lie on your back, hands by your sides.','Keep your legs straight and lift them until they point up.','Lower slowly without your lower back lifting.']],
+ hollow:['hollow',[],'abs','obliques',['Lie on your back, arms overhead.','Lift your shoulders and legs a little off the floor, lower back pressed down.','Hold the banana shape.']],
+ kbdead:['deadlift',['kb1@W'],'hamstrings glutes','lowerback quads forearms',['Kettlebell between your feet.','Hips back, flat back, grip the handle.','Stand up tall, then lower it under control.']],
+ kbrdl:['rdl',['kb@W'],'hamstrings glutes','lowerback forearms',['Hold a kettlebell in each hand in front of your thighs.','Push your hips back, soft knees.','Stand back up squeezing your glutes.']],
+ kblunge:['lunge',['kb@W'],'quads glutes','hamstrings calves',['Hold the kettlebells at your sides.','Step back and lower your back knee.','Push through the front foot to stand.']],
+ kbstep:['stepup',['kb@W'],'quads glutes','hamstrings calves',['Hold the kettlebells at your sides.','Step up onto a step or box, whole foot down.','Stand tall, then step down slowly.']],
+ kbcurl:['curl',['kb@W'],'biceps','forearms',['Hold the kettlebells by the handle, elbows at your sides.','Curl them up to your shoulders.','Lower all the way.']],
+ kbext:['dbext',['kb1@W'],'triceps','shoulders',['Hold one kettlebell overhead by the horns.','Lower it behind your head, elbows pointing up.','Extend your arms back up.']],
+ kblat:['lateral',['kb@W'],'shoulders','traps',['Light kettlebells at your sides.','Raise your arms out to shoulder height.','Lower slowly.']],
+ kbfront:['frontraise',['kb1@W'],'shoulders','chest abs',['Hold one kettlebell with both hands in front of your thighs.','Raise it straight in front of you to shoulder height.','Lower slowly.']],
+ kbcalf:['calf',['kb@W'],'calves','',['Hold the kettlebells at your sides on the edge of a step.','Rise up on your toes.','Lower your heels below the step.']],
+ dbstep:['stepup',['db@W'],'quads glutes','hamstrings calves',['Hold the dumbbells at your sides.','Step up onto a step or box, whole foot down.','Stand tall, then step down slowly.']],
+ dbsplit:['lunge',['db@W'],'quads glutes','hamstrings calves',['Dumbbells at your sides, long stride.','Drop your back knee straight down.','Push back up without moving your feet.']],
+ hammer:['curl',['db@W'],'biceps forearms','',['Dumbbells at your sides, palms facing each other.','Curl them up without turning your wrists.','Lower all the way.']],
+ dbfront:['frontraise',['db@W'],'shoulders','chest',['Dumbbells in front of your thighs.','Raise them straight in front of you to shoulder height.','Lower slowly.']],
+ dbcalf:['calf',['db@W'],'calves','',['Hold the dumbbells at your sides on the edge of a step.','Rise up on your toes.','Lower your heels below the step.']],
+ dbsq:['squat',['db1@W'],'quads glutes','abs',['Hold one dumbbell at your chest.','Squat down with your chest up.','Push back up through your whole foot.']],
+ highknee:['run',[],'quads abs','calves hamstrings',['Run on the spot, driving your knees up to hip height.','Pump your arms.','Stay light on your toes.']],
+ shadow:['shadow',[],'shoulders abs','chest triceps obliques',['Guard up, chin down.','Throw punches in the air in short combos, turning your hips.','Keep moving your feet.']],
+ stairint:['stairs',[],'quads glutes','calves',['Run or march up a flight of stairs fast.','Walk down to recover.','Repeat.']],
  bbsq:['squat',['bar@Sb'],'quads glutes','hamstrings lowerback abs',['Bar on your upper back, feet shoulder-width apart.','Brace your core, then sit your hips back and down until your thighs are at least parallel.','Keep your chest up and knees in line with your toes.','Drive through the whole foot to stand up.'],{A:{W:[94,48]},B:{W:[98,82]},pk:{e:'d'}}],
  legpress:['legpress',[],'quads glutes','hamstrings',['Feet hip-width on the platform.','Lower until your knees are about 90°, lower back stays on the pad.','Press through your heels without locking the knees.']],
  goblet:['squat',['db1@W'],'quads glutes','abs upperback',['Hold the weight against your chest, elbows down.','Squat down between your knees with your chest up.','Push back up through the middle of your feet.'],{A:{W:[113,64]},B:{W:[118,99]},pk:{e:'d'}}],
@@ -1008,6 +1059,44 @@ const EXI={
  ellip:['ellip',[],'quads glutes','shoulders',['Stand tall, push and pull the handles.','Keep a steady, comfortable pace.']]
 };
 const GDESC={
+jumpsq:'An explosive squat that builds leg power and gets your heart rate up.',
+wallsit:'A static hold that burns your quads. No equipment, just a wall.',
+bwgm:'A hip hinge with no weight. Trains your hamstrings and teaches a flat back.',
+widepu:'A push-up with wider hands. More chest, a little less triceps.',
+closepu:'A push-up with hands close and elbows in. Puts the triceps to work.',
+inclinepu:'An easier push-up with your hands raised. Great for building up to full push-ups.',
+declinepu:'A harder push-up with your feet raised. Shifts the work to upper chest and shoulders.',
+railpull:'Pull-ups on any sturdy bar you can find. The best bodyweight move for your back.',
+railchin:'Chin-ups on any sturdy bar. Palms toward you brings in more biceps.',
+invrow:'A bodyweight row under a table or low railing. Builds your upper back.',
+yraise:'Raises your arms in a Y while lying face down. Strengthens shoulders and upper back.',
+splitsq:'A lunge where your feet stay put. Works one leg at a time.',
+fwdlunge:'A classic lunge for quads and glutes, one leg at a time.',
+stepup:'Stepping up onto a stair or chair. Builds strong legs and balance.',
+glutebr:'Lifting your hips from the floor with both feet down. Easy on the back, great for glutes.',
+chairdip:'Dips off a sturdy chair. A simple triceps builder you can do at home.',
+slcalf:'A calf raise on one foot. Twice the load with no equipment.',
+mtclimb:'Fast knee drives from a plank. Works your core and gets your heart going.',
+legraise:'Lifting straight legs while lying on your back. Targets the lower abs.',
+hollow:'A gymnastics core hold. Teaches you to brace your whole midsection.',
+kbdead:'A deadlift with one kettlebell between your feet. Great for learning the hinge.',
+kbrdl:'A Romanian deadlift with kettlebells for hamstrings and glutes.',
+kblunge:'A reverse lunge holding kettlebells. Builds legs one side at a time.',
+kbstep:'Step-ups holding kettlebells. Strong legs and balance.',
+kbcurl:'A curl with kettlebells. The offset weight makes your grip work harder.',
+kbext:'An overhead triceps extension with one kettlebell.',
+kblat:'Lateral raises with light kettlebells for the side of your shoulders.',
+kbfront:'A front raise with one kettlebell for the front of your shoulders.',
+kbcalf:'A weighted calf raise holding kettlebells.',
+dbstep:'Step-ups holding dumbbells. Strong legs and balance.',
+dbsplit:'A split squat holding dumbbells. Works one leg at a time.',
+hammer:'A curl with palms facing in. Works biceps and forearms.',
+dbfront:'A front raise with dumbbells for the front of your shoulders.',
+dbcalf:'A weighted calf raise holding dumbbells.',
+dbsq:'A squat holding one dumbbell at your chest.',
+highknee:'Running on the spot with high knees. Quick cardio with no equipment.',
+shadow:'Boxing combos in the air. Cardio for your whole body, no bag needed.',
+stairint:'Short fast climbs up a flight of stairs. Tough cardio for your legs.',
 bbsq:'The king of leg exercises. Builds your quads and glutes while your whole trunk works to hold the bar steady. Keep your chest up and push your knees out over your toes.',
 legpress:'Loads your quads and glutes heavily without stressing your back. Control the way down and never let your lower back lift off the pad.',
 goblet:'A beginner-friendly squat. The weight in front keeps your chest up and teaches a deep, upright squat for quads and glutes.',
