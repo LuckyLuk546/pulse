@@ -434,7 +434,7 @@ header>div{max-width:520px;margin:0 auto;display:flex;justify-content:space-betw
   <div class="row"><button id="eqAll">Tick all</button><button id="eqX" class="go">Done</button></div>
 </div></div>
 
-<script>window.PULSEV='55';
+<script>window.PULSEV='56';
 {
 const $=id=>document.getElementById(id);
 const C=326.7,H=36e5,KEY='pulse_v2';
@@ -902,8 +902,8 @@ function gik(P,T,a,b,pick,key,sg){
 }
 /* Motions: poses A and B. H hip, t torso angle (90 = upright, 180 = head left), A/A2 ankles, W/W2 hands, fa foot angle. pk = knee/elbow bend picks */
 const MO={
- inclinepu:{grip:0,flat:1,frel:1,A:{H:[81.7, 95.7],t:44.0,A:[40, 136],W:[112, 108],fa:2,hd:15},B:{H:[85.6, 100.2],t:38.1,A:[40, 136],W:[112, 108],fa:2,hd:20},pk:{e:'b',k:'u'},props:['step:104,110,142']},
- declinepu:{grip:0,flat:1,frel:1,A:{H:[97.9, 105.0],t:-4.0,A:[40, 101],W:[132, 145],fa:2,hd:15},B:{H:[95.7, 117.1],t:-16.1,A:[40, 101],W:[132, 145],fa:2,hd:20},pk:{e:'b',k:'u'},props:['step:20,112,58']},
+ inclinepu:{grip:0,flat:1,frel:1,A:{H:[82.1,96.1],t:43.5,A:[40,136],W:[116,108],fa:2,hd:15},B:{H:[93.8,114.3],t:22,A:[40,136],W:[116,108],fa:2,hd:25},pk:{e:'b',k:'u'},props:['step:104,110,142']},
+ declinepu:{grip:0,flat:1,frel:1,A:{H:[97.9,105.0],t:-4.0,A:[40,104],W:[132,145],fa:-55,hd:15},B:{H:[95.7,117.1],t:-16.1,A:[40,104],W:[132,145],fa:-55,hd:20},pk:{e:'b',k:'u'},props:['step:20,112,58']},
  stepup:{period:1.8,grip:0.4,palm:'in',A:{H:[100,84],t:88,A:[100,142],A2:[100,142],W:[101,85]},B:{H:[106,70],t:88,A:[118,124],A2:[96,142],W:[107,71]},props:['step:106,129,150']},
  frontraise:{grip:0.5,A:{H:[100,84],t:90,A:[100,142],W:[106,86]},B:{H:[100,84],t:90,A:[100,142],W:[138,50]},pk:{e:'d'}},
  legraise:{grip:0.3,A:{H:[100,137],t:180,A:[158,139],W:[97,140]},B:{H:[100,137],t:182,A:[113,81],W:[97,140]},pk:{k:'u',e:'d'}},
@@ -962,7 +962,7 @@ const EXI={
  bwgm:['rdl',[],'hamstrings glutes','lowerback',['Stand tall, hands crossed on your chest.','Push your hips back with soft knees until your chest is near level.','Squeeze your glutes to stand back up.']],
  widepu:['pushup',['wide'],'chest','shoulders triceps',['Hands wider than your shoulders.','Lower your chest toward the floor, body straight.','Press back up.']],
  closepu:['pushup',['narrow'],'triceps','chest shoulders',['Hands under your shoulders, elbows tight to your sides.','Lower until your chest nearly touches the floor.','Press back up, elbows staying in.']],
- inclinepu:['inclinepu',[],'chest','shoulders triceps',['Hands on a sturdy chair, bench or step.','Body straight from heels to head.','Lower your chest to the edge and press back up.']],
+ inclinepu:['inclinepu',['wide2'],'chest','shoulders triceps',['Hands on a sturdy chair, bench or step.','Body straight from heels to head.','Lower your chest to the edge and press back up.']],
  declinepu:['declinepu',[],'chest shoulders','triceps abs',['Feet up on a chair or step, hands on the floor.','Keep your body straight, hips up.','Lower your head toward the floor and press back up.']],
  railpull:['pullup',[],'lats','biceps upperback forearms',['Find a sturdy bar: a playground bar, a railing or a strong branch.','Hang with straight arms, palms away.','Pull your chest up to the bar and lower slowly.']],
  railchin:['pullup',[],'biceps lats','forearms upperback',['Grip a sturdy bar or railing with palms facing you.','Pull your chin over the bar.','Lower all the way under control.'],{sup:1}],
