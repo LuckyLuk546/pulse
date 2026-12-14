@@ -350,7 +350,12 @@ header>div{max-width:520px;margin:0 auto;display:flex;justify-content:space-betw
   <div class="row"><button id="cNo">Cancel</button><button id="cOk" class="go" style="background:var(--nut)">Use photo</button></div>
 </div></div>
 <style>
-.exc{position:relative;padding-right:58px}
+.exc{position:relative;padding-right:58px;padding-bottom:60px}
+.exc:has(.sets){padding-bottom:revert-layer}.exc .sets{margin-right:40px}.exc:has(.sets) .swap{bottom:max(12px,calc(var(--pad,18px) - 2px))}
+.swap{position:absolute;right:12px;bottom:12px;display:flex;align-items:center;gap:6px;min-height:38px;padding:0 12px;border-radius:19px;background:var(--pill);color:#fff;font-size:14px;font-weight:800}
+.swap svg{width:18px;height:18px}
+.swl{list-style:none;padding:0;margin:12px 0;max-height:55vh;overflow-y:auto}.swl li{border-top:1px solid var(--line)}
+.swl button{display:block;width:100%;background:transparent;text-align:left;padding:12px 2px;font-weight:400;min-height:56px}.swl b{display:block}.swl small{color:var(--mute)}
 .q{position:absolute;top:10px;right:10px;width:36px;min-height:36px;height:36px;padding:0;border-radius:50%;background:var(--pill);color:#fff;font-size:18px;font-weight:800}
 #guide{place-content:start center}
 #guide .gbox{width:min(480px,94vw);padding:16px 0 28px}
@@ -394,6 +399,11 @@ header>div{max-width:520px;margin:0 auto;display:flex;justify-content:space-betw
 <div id="cfm" class="ov" style="z-index:12" role="alertdialog" aria-modal="true" aria-labelledby="cfmT"><div class="box">
   <h2 id="cfmT">Delete?</h2><p id="cfmX" class="mute" style="margin:6px 0 16px"></p>
   <div class="row"><button type="button" id="cfmNo">Cancel</button><button type="button" id="cfmOk" class="go" style="background:#ff3344;color:#fff">Delete</button></div>
+</div></div>
+<div id="swm" class="ov" role="dialog" aria-label="Swap exercise"><div class="box">
+  <h2>Swap exercise</h2><small id="swX"></small>
+  <ul id="swL" class="swl"></ul>
+  <div class="row"><button type="button" id="swNo">Cancel</button></div>
 </div></div>
 <div id="pastm" class="ov" role="dialog" aria-label="Earlier meals"><div class="box">
   <h2>Earlier meals</h2>
@@ -525,7 +535,11 @@ function build(idx){
   const used=new Set(),list=[];
   for(const pat of tpl){
     const x=LIB.find(e=>e[2]===pat&&ok(e[3])&&!used.has(e[0]));
-    if(!x)continue;used.add(x[0]);
+    if(!x)continue;used.add(x[0]);list.push(mkS(x,pat,mus));
+  }
+  return finishBuild(kind,list,p,fem,mus,idx);
+}
+function mkS(x,pat,mus){{
     const comp=COMPOUND.includes(pat),bw=x[3]===''||x[3]==='pushb';
     let reps=bw?(mus?'8–15':'12–20'):comp?(mus?'6–10':'10–12'):(mus?'10–12':'12–15');
     if(x[0]==='plank')reps='45 sec';else if(x[0]==='deadbug')reps='10 / side';else if(pat==='calves')reps='15–20';
@@ -533,8 +547,10 @@ function build(idx){
     if(['bss','revlunge','dblunge','slrdl','bridge','dbrow','kbrow'].includes(x[0]))reps+=' / side';
     const w=/bb|db|kb|cable|mach/.test(x[3]),low=['squat','hinge','lunge','glutes','calves'].includes(pat);
     const inc=x[3].includes('bb')?(low?5:2.5):x[3].includes('kb')?4:x[3].includes('db')?2:(low?5:2.5);
-    list.push({id:x[0],t:'s',name:x[1],pat,sets:comp&&mus?4:3,reps,rest:comp?(mus?120:60):(mus?75:45),w,inc,unit:x[0]==='plank'?'sec':'reps'});
+    return {id:x[0],t:'s',name:x[1],pat,sets:comp&&mus?4:3,reps,rest:comp?(mus?120:60):(mus?75:45),w,inc,unit:x[0]==='plank'?'sec':'reps'};
   }
+}
+function finishBuild(kind,list,p,fem,mus,idx){
   /* cardio */
   let amt=p.cardio==='auto'?(fem||!mus?'more':'min'):p.cardio;
   const ints=CLIB.filter(c=>c[2]==='int'&&ok(c[3])),sts=CLIB.filter(c=>c[2]==='steady'&&ok(c[3]));
@@ -636,14 +652,14 @@ function renderStrength(){
   $('sList').innerHTML=PROG().filter(e=>e.t==='s').map(e=>{const c=D.session.checks[e.id]||[];
     const sv=D.session.sets[e.id]||[],g=sugg(e);
     return `<div class="card exc" data-cg="${e.id}"><button class="q" data-guide="${e.id}" aria-label="How to do ${esc(e.name)}">?</button><div class="ex ${isDone(e)?'done':''}"><div class="nm"><b>${esc(e.name)}</b><small>${e.sets} × ${esc(e.reps)} · rest ${e.rest} s</small>${g?`<span class="tgt">${g.txt}${g.plus?` <em>${g.plus}</em>`:''}</span>`:`<span class="tgt mute">${e.w?'Log your weight after each set':'Log your '+e.unit+' after each set'}</span>`}</div><small>${doneSets(e)}/${e.sets}</small></div>
-    <div class="sets">${Array.from({length:e.sets},(_,i)=>`<button class="${c[i]?'on':''}" data-ex="${e.id}" data-i="${i}" aria-label="Set ${i+1}">${c[i]&&sv[i]?setTxt(e,sv[i]):i+1}</button>`).join('')}</div></div>`}).join('');
+    <div class="sets">${Array.from({length:e.sets},(_,i)=>`<button class="${c[i]?'on':''}" data-ex="${e.id}" data-i="${i}" aria-label="Set ${i+1}">${c[i]&&sv[i]?setTxt(e,sv[i]):i+1}</button>`).join('')}</div><button type="button" class="swap" data-swap="${e.id}" aria-label="Swap ${esc(e.name)} for another exercise"><svg class="i" viewBox="0 0 24 24"><path d="M7 7h12l-3-3M17 17H5l3 3"/></svg><span>Swap</span></button></div>`}).join('');
   $('restH').value=D.restH;
 }
 function renderCardio(){
   const [d,n]=count('c');$('cCnt').textContent=d+' / '+n;$('cLock').innerHTML=lockHtml();
   $('cTitle').textContent=n===1?'One short block':'Intervals + steady';
   $('cList').innerHTML=PROG().filter(e=>e.t==='c').map(e=>`<div class="card exc" data-cg="${e.id}"><button class="q" data-guide="${e.id}" aria-label="How to do ${esc(e.name)}">?</button><div class="ex ${isDone(e)?'done':''}"><div class="nm"><b>${esc(e.name)}</b><small>${e.n>1?`${e.w} s work / ${e.r} s rest × ${e.n}`:Math.round(e.w/60)+' min'}</small></div>
-    <button class="go" data-start="${e.id}">Start</button><button class="chk ${isDone(e)?'on':''}" data-done="${e.id}" aria-label="Mark as done">✓</button></div></div>`).join('');
+    <button class="go" data-start="${e.id}">Start</button><button class="chk ${isDone(e)?'on':''}" data-done="${e.id}" aria-label="Mark as done">✓</button></div><button type="button" class="swap" data-swap="${e.id}" aria-label="Swap ${esc(e.name)} for another exercise"><svg class="i" viewBox="0 0 24 24"><path d="M7 7h12l-3-3M17 17H5l3 3"/></svg><span>Swap</span></button></div>`).join('');
 }
 const MOPEN=new Set();
 document.addEventListener('click',e=>{const b=e.target.closest('[data-mopen]');if(!b)return;const t=+b.dataset.mopen,li=b.closest('li'),on=!MOPEN.has(t);
@@ -718,6 +734,29 @@ function renderPast(){const q=dKey($('pastQ').value),L=dishList().filter(([k])=>
 let CFM=null;function askDel(text,ok,fn){$('cfmX').textContent=text;$('cfmOk').textContent=ok;CFM=fn;$('cfm').classList.add('on');setTimeout(()=>$('cfmNo').focus(),50)}
 $('cfmNo').onclick=()=>{CFM=null;$('cfm').classList.remove('on')};
 $('cfmOk').onclick=()=>{const f=CFM;CFM=null;$('cfm').classList.remove('on');if(f)f()};
+/* Swap one of today's exercises for another that trains the same thing */
+let SWID=null;
+const MUSN=k=>(typeof MUS!=='undefined'&&MUS[k])||k;
+const exMain=id=>(typeof EXI!=='undefined'&&EXI[id]?EXI[id][2]:'').split(' ').filter(Boolean);
+function swapAlts(e){const inProg=new Set(PROG().map(x=>x.id));
+  if(e.t==='c'){const cur=CLIB.find(c=>'c-'+c[0]===e.id),kind=cur?cur[2]:'steady';
+    return CLIB.filter(c=>ok(c[3])&&!inProg.has('c-'+c[0])).sort((a,b)=>(b[2]===kind)-(a[2]===kind)).map(c=>({x:c,id:'c-'+c[0],name:c[1],why:c[2]==='int'?'Intervals':'Steady pace'}))}
+  const mine=exMain(e.id),same=LIB.filter(x=>x[2]===e.pat&&ok(x[3])&&!inProg.has(x[0]));
+  const near=LIB.filter(x=>x[2]!==e.pat&&ok(x[3])&&!inProg.has(x[0])&&exMain(x[0]).some(m=>mine.includes(m)));
+  const tag=x=>exMain(x[0]).map(MUSN).join(', ');
+  return [...same.map(x=>({x,id:x[0],name:x[1],why:tag(x)||'Same movement'})),...near.map(x=>({x,id:x[0],name:x[1],why:tag(x)}))]}
+function openSwap(id){const e=PROG().find(x=>x.id===id);if(!e)return;SWID=id;const L=swapAlts(e);
+  $('swX').textContent=`Pick something to do instead of ${e.name}. They train the same muscles and use your equipment.`;
+  $('swL').innerHTML=L.length?L.map(a=>`<li><button type="button" data-swto="${esc(a.id)}"><b>${esc(a.name)}</b><small>${esc(a.why)}</small></button></li>`).join(''):'<li><small>No other exercise fits your equipment for this one.</small></li>';
+  $('swm').classList.add('on')}
+function doSwap(toId){const list=PROG(),i=list.findIndex(x=>x.id===SWID);if(i<0)return;const e=list[i],mus=D.profile.goal==='muscle';let n;
+  if(e.t==='c'){const c=CLIB.find(c=>'c-'+c[0]===toId);if(!c)return;n=c[2]==='int'?{id:'c-'+c[0],t:'c',name:c[1],sets:1,w:c[4],r:c[5],n:c[6]}:{id:'c-'+c[0],t:'c',name:c[1],sets:1,w:e.n>1?(mus?12:15)*60:e.w,r:0,n:1}}
+  else{const x=LIB.find(x=>x[0]===toId);if(!x)return;n=mkS(x,e.pat,mus)}
+  list[i]=n;delete D.session.checks[e.id];delete D.session.sets[e.id];LOG('swap',{from:e.id,to:n.id});save();$('swm').classList.remove('on');show();flash('Swapped to '+n.name)}
+$('swNo').onclick=()=>$('swm').classList.remove('on');
+$('swL').onclick=e=>{const b=e.target.closest('[data-swto]');if(b)doSwap(b.dataset.swto)};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-swap]');if(!b)return;e.stopPropagation();const ex=PROG().find(x=>x.id===b.dataset.swap);
+  if(ex&&doneSets(ex))askDel(`You already logged sets for ${ex.name}. Swap it anyway? Those sets are removed from today.`,'Swap',()=>openSwap(ex.id));else openSwap(b.dataset.swap)},true);
 function flash(t){let el=$('toast');if(!el){el=document.createElement('div');el.id='toast';el.style.cssText='position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#2c2c33;color:#fff;padding:10px 16px;border-radius:12px;font-weight:700;z-index:20;font-size:14px';document.body.appendChild(el)}el.textContent=t;el.style.display='block';clearTimeout(el._t);el._t=setTimeout(()=>el.style.display='none',2000)}
 $('pastBtn').onclick=()=>{$('pastQ').value='';renderPast();$('pastm').classList.add('on')};
 $('pastX').onclick=()=>$('pastm').classList.remove('on');
@@ -849,8 +888,8 @@ const MO={
  slrdl:{grip:0.4,A:{H:[100,84],t:90,A:[100,142],A2:[100,142],W:[102,88]},B:{H:[94,84],t:12,A:[100,142],A2:[38,82],W:[130,112]},pk:{k2:'d'}},
  kbswing:{loop:'sine',period:1.7,A:{H:[88,92],t:40,A:[100,142],W:[106,100]},B:{H:[100,84],t:92,A:[100,142],W:[138,52]}},
  bench:{A:{H:[122,115],t:180,A:[150,142],W:[99,76]},B:{H:[122,115],t:180,A:[150,142],W:[100,102]},pk:{k:'u',e:'d'},props:['bench:56,121,134']},
- pushup:{grip:0,A:{H:[112,114],t:165,A:[164,138],W:[77,142]},B:{H:[112,126],t:172,A:[164,140],W:[74,142]},pk:{e:'f'}},
- pike:{grip:0,A:{H:[118,94],t:220,A:[150,142],W:[62,142]},B:{H:[112,96],t:238,A:[150,142],W:[62,142]},pk:{e:'u',k:'u'}},
+ pushup:{grip:0,flat:1,A:{H:[112,114],t:165,A:[164,138],W:[77,142]},B:{H:[112,126],t:172,A:[164,140],W:[74,142]},pk:{e:'f'}},
+ pike:{grip:0,flat:1,A:{H:[111.9,84.9],t:230,A:[124,142],W:[64,142]},B:{H:[92,92.8],t:240,A:[124,142],W:[64,142]},pk:{e:'f',k:'u'}},
  ohp:{A:{H:[104,84],t:102,A:[100,142],W:[108.5,52],hd:22,ln:1},B:{H:[102,84],t:90,A:[100,142],W:[103,9.5],hd:-8,ln:1},K:[{H:[104,84],t:102,A:[100,142],W:[108.5,52],hd:22,ln:1},{H:[104.5,84],t:103,A:[100,142],W:[110,28],hd:38,ln:1},{H:[102,84],t:90,A:[100,142],W:[103,9.5],hd:-8,ln:1},{H:[104.5,84],t:103,A:[100,142],W:[110,28],hd:38,ln:1}],period:1.7,Kg:[[0,1,2],[2,3,0]],pk:{e:'d'}},
  pullup:{A:{H:[100,83],t:95,A:[97,140],W:[100,13],fa:-50},B:{H:[92.5,50],t:105,A:[98,106],W:[100,13],fa:-45},pk:{e:'d',k:'f'},nofloor:1,props:['pbar:70,12,130']},
  latpd:{A:{H:[96,114],t:95,A:[126,142],W:[102,40]},B:{H:[96,114],t:100,A:[126,142],W:[104,74]},pk:{e:'d'},props:['seat:70,120,112']},
@@ -1304,8 +1343,9 @@ ${aiBlob?'Use the photo to judge food types and portion sizes (compare with the 
 The user's note: """${desc||'(no note)'}"""
 If the photo shows packaging, a box, a nutrition label or a brand and product name, read it: use the label's own values (per 100 g or per serving) and the amount eaten, and say in the note that you used the label. If only the brand and product are visible, use your knowledge of that product's label.
 Rules: if the note gives weights or counts, trust them over the photo. Include likely hidden calories such as cooking oil, butter, dressing and sauce. Use typical values for cooked food. Be realistic, not optimistic.
+Write the meal name and every food name in everyday Danish, as a Dane would say it (for example rugbrød, smør, leverpostej, spegepølse, pålægschokolade, agurk, kyllingebryst, ris). Write the note in English.
 Reply with JSON only, in this shape:
-{"name":"short meal name in English","items":[{"name":"food","grams":0,"kcal":0}],"kcal":0,"protein_g":0,"carbs_g":0,"fat_g":0,"confidence":"low|medium|high","note":"one short sentence on what affects accuracy most"}`;
+{"name":"short meal name in Danish","items":[{"name":"food in Danish","grams":0,"kcal":0}],"kcal":0,"protein_g":0,"carbs_g":0,"fat_g":0,"confidence":"low|medium|high","note":"one short sentence on what affects accuracy most"}`;
   try{
     const r=STANDALONE?await gemini(prompt,aiBlob):await SAMPLE.json(prompt,aiBlob&&IMGOK?{images:[aiBlob]}:{});
     aiRes={name:String(r.name||desc||'Meal').slice(0,60),kcal:num(r.kcal),prot:num(r.protein_g),carbs:num(r.carbs_g),fat:num(r.fat_g),items:Array.isArray(r.items)?r.items.slice(0,12):[],conf:String(r.confidence||''),note:String(r.note||'')};
@@ -1423,7 +1463,7 @@ if(STANDALONE&&'serviceWorker' in navigator&&location.protocol==='https:')naviga
 
 /* Back gesture / back button: dialogs and views use the browser history, so Android's back swipe closes them instead of leaving the app */
 {
-  const MOD={cfm:()=>{CFM=null;$('cfm').classList.remove('on')},pastm:()=>$('pastm').classList.remove('on'),guide:()=>closeGuide(),setm:()=>closeSet(),eqm:()=>{$('eqm').classList.remove('on');show()},tm:()=>closeTimer(),crop:()=>closeCrop()};
+  const MOD={swm:()=>$('swm').classList.remove('on'),cfm:()=>{CFM=null;$('cfm').classList.remove('on')},pastm:()=>$('pastm').classList.remove('on'),guide:()=>closeGuide(),setm:()=>closeSet(),eqm:()=>{$('eqm').classList.remove('on');show()},tm:()=>closeTimer(),crop:()=>closeCrop()};
   let fromPop=false,armed=false;
   const isOn=id=>$(id).classList.contains('on');
   for(const id in MOD){let was=false;new MutationObserver(()=>{const on=isOn(id);if(on===was)return;was=on;
