@@ -434,7 +434,7 @@ header>div{max-width:520px;margin:0 auto;display:flex;justify-content:space-betw
   <div class="row"><button id="eqAll">Tick all</button><button id="eqX" class="go">Done</button></div>
 </div></div>
 
-<script>
+<script>window.PULSEV='45';
 {
 const $=id=>document.getElementById(id);
 const C=326.7,H=36e5,KEY='pulse_v2';
@@ -1214,7 +1214,7 @@ function show3D(id,M,props,main,also,flat){
   const fallback=()=>{if(n!==G3N)return;box.classList.remove('on');box.style.visibility='';box.style.position='';svg.style.display='';wrap.classList.remove('loading');ld.hidden=true;document.getElementById('gBody').innerHTML=flat};
   box.innerHTML='<div class="g3host"></div><div class="g3bar"><button type="button" id="g3p" aria-label="Pause"><svg viewBox="0 0 24 24"><rect x="6" y="5" width="4.2" height="14" rx="1.3"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.3"/></svg></button><span>Drag to rotate · pinch to zoom</span><button type="button" id="g3r" aria-label="Reset view"><svg viewBox="0 0 24 24" class="st"><path d="M4.5 12a7.5 7.5 0 1 0 2.3-5.4"/><path d="M4.5 3.8v4.4h4.4"/></svg></button></div>';
   box.classList.add('on');box.style.visibility='hidden';box.style.position='absolute';
-  import('./guide3d.js').then(m=>m.renderMuscles('body.glb',main||[],also||[]).then(im=>{if(n!==G3N)return;const f=document.querySelectorAll('#gBody figure');im.forEach((u,i)=>{if(f[i])f[i].innerHTML=`<img src="${u}" alt="">`+f[i].querySelector('figcaption').outerHTML})},()=>{if(n===G3N)document.getElementById('gBody').innerHTML=flat}).then(()=>m)).then(m=>m.startViewer(box.querySelector('.g3host'),'body.glb',M,props,gik,gpose)).then(v=>{
+  import('./guide3d.js?v='+(window.PULSEV||1)).then(m=>m.renderMuscles('body.glb',main||[],also||[]).then(im=>{if(n!==G3N)return;const f=document.querySelectorAll('#gBody figure');im.forEach((u,i)=>{if(f[i])f[i].innerHTML=`<img src="${u}" alt="">`+f[i].querySelector('figcaption').outerHTML})},()=>{if(n===G3N)document.getElementById('gBody').innerHTML=flat}).then(()=>m)).then(m=>m.startViewer(box.querySelector('.g3host'),'body.glb',M,props,gik,gpose)).then(v=>{
     if(n!==G3N){v.stop();return}G3V=v;box.style.visibility='';box.style.position='';wrap.classList.remove('loading');ld.hidden=true;
     const pb=document.getElementById('g3p');pb.onclick=()=>{const p=v.pause();pb.innerHTML=p?G3PL:G3PA;pb.setAttribute('aria-label',p?'Play':'Pause')};
     document.getElementById('g3r').onclick=()=>v.reset();
