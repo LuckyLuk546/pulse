@@ -391,6 +391,10 @@ header>div{max-width:520px;margin:0 auto;display:flex;justify-content:space-betw
   </div>
   <div class="row"><button id="smSave" class="go" style="background:var(--str);flex:2">Save set</button><button id="smUndo">Undo</button><button id="smX">Cancel</button></div>
 </div></div>
+<div id="cfm" class="ov" style="z-index:12" role="alertdialog" aria-modal="true" aria-labelledby="cfmT"><div class="box">
+  <h2 id="cfmT">Delete?</h2><p id="cfmX" class="mute" style="margin:6px 0 16px"></p>
+  <div class="row"><button type="button" id="cfmNo">Cancel</button><button type="button" id="cfmOk" class="go" style="background:#ff3344;color:#fff">Delete</button></div>
+</div></div>
 <div id="pastm" class="ov" role="dialog" aria-label="Earlier meals"><div class="box">
   <h2>Earlier meals</h2>
   <small>Tap a meal to check it, pick the day and add it. No photo needed.</small>
@@ -710,6 +714,10 @@ const dishList=()=>Object.entries(D.dishes).sort((a,b)=>(b[1].last||0)-(a[1].las
 function renderQuick(){$('pastBtn').hidden=!dishList().length}
 function renderPast(){const q=dKey($('pastQ').value),L=dishList().filter(([k])=>!q||k.includes(q));
   $('pastList').innerHTML=L.length?L.map(([k,d])=>`<li><button type="button" class="pick" data-dish="${esc(encodeURIComponent(k))}"><b>${esc(d.name)}</b><small>${d.kcal} kcal · ${d.prot} g protein${d.n>1?` · had ${d.n}×`:''}</small></button><button type="button" class="rm" data-undish="${esc(encodeURIComponent(k))}" aria-label="Remove ${esc(d.name)} from the list">✕</button></li>`).join(''):'<li><small>No earlier meals yet. Meals you log show up here.</small></li>'}
+/* confirm before deleting anything */
+let CFM=null;function askDel(text,ok,fn){$('cfmX').textContent=text;$('cfmOk').textContent=ok;CFM=fn;$('cfm').classList.add('on');setTimeout(()=>$('cfmNo').focus(),50)}
+$('cfmNo').onclick=()=>{CFM=null;$('cfm').classList.remove('on')};
+$('cfmOk').onclick=()=>{const f=CFM;CFM=null;$('cfm').classList.remove('on');if(f)f()};
 function flash(t){let el=$('toast');if(!el){el=document.createElement('div');el.id='toast';el.style.cssText='position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#2c2c33;color:#fff;padding:10px 16px;border-radius:12px;font-weight:700;z-index:20;font-size:14px';document.body.appendChild(el)}el.textContent=t;el.style.display='block';clearTimeout(el._t);el._t=setTimeout(()=>el.style.display='none',2000)}
 $('pastBtn').onclick=()=>{$('pastQ').value='';renderPast();$('pastm').classList.add('on')};
 $('pastX').onclick=()=>$('pastm').classList.remove('on');
@@ -1177,8 +1185,8 @@ document.body.addEventListener('click',e=>{
   else if(b.dataset.dish){const d=D.dishes[decodeURIComponent(b.dataset.dish)];if(d){/* open it in the estimate card so it can be checked, edited and given a day */
     aiBlob=null;aiRes={name:d.name,kcal:d.kcal||0,prot:d.prot||0,carbs:d.carbs||0,fat:d.fat||0,items:d.items||[],conf:'',note:'',manual:true,saved:true};renderEst();
     $('pastm').classList.remove('on');setTimeout(()=>$('aiOut').scrollIntoView({behavior:'smooth',block:'center'}),250)}}
-  else if(b.dataset.undish){delete D.dishes[decodeURIComponent(b.dataset.undish)];save();renderPast();renderQuick()}
-  else if(b.dataset.del!==undefined){const m=todayMeals().splice(+b.dataset.del,1)[0];if(m)LOG('meal_del',{name:m.name,kcal:m.kcal,mealT:m.t});save();show()}
+  else if(b.dataset.undish){const k=decodeURIComponent(b.dataset.undish),d=D.dishes[k];if(d)askDel(`Remove “${d.name}” from your earlier meals? Meals you already logged stay.`,'Remove',()=>{delete D.dishes[k];save();renderPast();renderQuick()})}
+  else if(b.dataset.del!==undefined){const i=+b.dataset.del,m=todayMeals()[i];if(m)askDel(`Delete “${m.name}” (${m.kcal} kcal) from today?`,'Delete',()=>{const x=todayMeals().indexOf(m);if(x<0)return;todayMeals().splice(x,1);LOG('meal_del',{name:m.name,kcal:m.kcal,mealT:m.t});save();show()})}
   else if(b.id==='wSave'){if(logWeight(parseFloat($('wIn').value)))show();else $('wIn').focus()}
   else if(b.id==='endRest'){D.session.fin=Date.now()-D.restH*H;roll();show()}
   else if(b.id==='resetDay'){LOG('session_reset');for(const k in D.lifts)D.lifts[k]=D.lifts[k].filter(x=>x.sid!==D.session.start);D.session.checks={};D.session.sets={};D.session.fin=null;save();show()}
@@ -1415,7 +1423,7 @@ if(STANDALONE&&'serviceWorker' in navigator&&location.protocol==='https:')naviga
 
 /* Back gesture / back button: dialogs and views use the browser history, so Android's back swipe closes them instead of leaving the app */
 {
-  const MOD={pastm:()=>$('pastm').classList.remove('on'),guide:()=>closeGuide(),setm:()=>closeSet(),eqm:()=>{$('eqm').classList.remove('on');show()},tm:()=>closeTimer(),crop:()=>closeCrop()};
+  const MOD={cfm:()=>{CFM=null;$('cfm').classList.remove('on')},pastm:()=>$('pastm').classList.remove('on'),guide:()=>closeGuide(),setm:()=>closeSet(),eqm:()=>{$('eqm').classList.remove('on');show()},tm:()=>closeTimer(),crop:()=>closeCrop()};
   let fromPop=false,armed=false;
   const isOn=id=>$(id).classList.contains('on');
   for(const id in MOD){let was=false;new MutationObserver(()=>{const on=isOn(id);if(on===was)return;was=on;
