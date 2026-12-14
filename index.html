@@ -163,7 +163,7 @@ header>div{max-width:520px;margin:0 auto;display:flex;justify-content:space-betw
 #meals{list-style:none;margin:0;padding:0}
 .eday{margin:12px 0 4px}.eday>button{display:flex;align-items:center;gap:10px;width:100%;background:var(--bg);border:1px solid var(--line);padding:10px 14px;font-weight:700;text-align:left}
 .eday>button span{flex:1}.eday>button small{color:var(--nut);font-weight:800}.eday svg{color:var(--nut)}
-.dchips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.dchips button{background:transparent;border:1px solid var(--line);padding:8px 12px;font-weight:700}
+.dchips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.dchips[hidden]{display:none}.dchips button{background:transparent;border:1px solid var(--line);padding:8px 12px;font-weight:700}
 .dchips button.on{background:var(--nut);border-color:var(--nut);color:#111}
 .dh{display:flex;align-items:center;gap:12px;width:100%;background:transparent;padding:0;text-align:left;font-weight:400;min-height:56px}
 .dh>div{flex:1;min-width:0}.dh .bar{margin:6px 0 2px}
@@ -213,7 +213,7 @@ header>div{max-width:520px;margin:0 auto;display:flex;justify-content:space-betw
   .pastl{list-style:none;padding:0;margin:12px 0;max-height:55vh;overflow-y:auto}
   .pastl li{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
   .pastl li div{flex:1;min-width:0}.pastl li b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .pastl .add{background:var(--nut);color:#111;font-weight:800;padding:8px 14px}
+  .pastl .pick{flex:1;min-width:0;display:block;background:transparent;padding:4px 0;text-align:left;font-weight:400;min-height:52px}.pastl .pick b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pastl .pick small{color:var(--mute)}
   .pastl .rm{background:transparent;color:var(--mute);padding:8px;font-size:18px}
   .gal{display:block;text-align:center;color:var(--nut);font-weight:700;text-decoration:underline;cursor:pointer;padding:10px 0;margin:-6px 0 6px}
   #aiGo{width:100%;margin-top:10px;background:var(--nut);color:#111}
@@ -393,7 +393,7 @@ header>div{max-width:520px;margin:0 auto;display:flex;justify-content:space-betw
 </div></div>
 <div id="pastm" class="ov" role="dialog" aria-label="Earlier meals"><div class="box">
   <h2>Earlier meals</h2>
-  <small>Tap Add to log a meal you've had before. No photo needed.</small>
+  <small>Tap a meal to check it, pick the day and add it. No photo needed.</small>
   <input id="pastQ" placeholder="Search" style="margin-top:12px" autocomplete="off">
   <ul id="pastList" class="pastl"></ul>
   <div class="row"><button id="pastX" class="go">Done</button></div>
@@ -709,7 +709,7 @@ if(!D.dishes){D.dishes={};Object.keys(D.meals||{}).sort().forEach(day=>(D.meals[
 const dishList=()=>Object.entries(D.dishes).sort((a,b)=>(b[1].last||0)-(a[1].last||0));
 function renderQuick(){$('pastBtn').hidden=!dishList().length}
 function renderPast(){const q=dKey($('pastQ').value),L=dishList().filter(([k])=>!q||k.includes(q));
-  $('pastList').innerHTML=L.length?L.map(([k,d])=>`<li><div><b>${esc(d.name)}</b><small>${d.kcal} kcal · ${d.prot} g protein${d.n>1?` · had ${d.n}×`:''}</small></div><button type="button" class="add" data-dish="${esc(encodeURIComponent(k))}">Add</button><button type="button" class="rm" data-undish="${esc(encodeURIComponent(k))}" aria-label="Remove ${esc(d.name)} from the list">✕</button></li>`).join(''):'<li><small>No earlier meals yet. Meals you log show up here.</small></li>'}
+  $('pastList').innerHTML=L.length?L.map(([k,d])=>`<li><button type="button" class="pick" data-dish="${esc(encodeURIComponent(k))}"><b>${esc(d.name)}</b><small>${d.kcal} kcal · ${d.prot} g protein${d.n>1?` · had ${d.n}×`:''}</small></button><button type="button" class="rm" data-undish="${esc(encodeURIComponent(k))}" aria-label="Remove ${esc(d.name)} from the list">✕</button></li>`).join(''):'<li><small>No earlier meals yet. Meals you log show up here.</small></li>'}
 function flash(t){let el=$('toast');if(!el){el=document.createElement('div');el.id='toast';el.style.cssText='position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#2c2c33;color:#fff;padding:10px 16px;border-radius:12px;font-weight:700;z-index:20;font-size:14px';document.body.appendChild(el)}el.textContent=t;el.style.display='block';clearTimeout(el._t);el._t=setTimeout(()=>el.style.display='none',2000)}
 $('pastBtn').onclick=()=>{$('pastQ').value='';renderPast();$('pastm').classList.add('on')};
 $('pastX').onclick=()=>$('pastm').classList.remove('on');
@@ -1174,7 +1174,9 @@ document.body.addEventListener('click',e=>{
   else if(b.dataset.done&&!resting()){const id=b.dataset.done,on=!(D.session.checks[id]||[])[0],e=PROG().find(x=>x.id===id);D.session.checks[id]=[on];LOG(on?'cardio':'cardio_undo',{ex:id,name:e.name,work:e.w,rest:e.r,rounds:e.n,secs:on?e.w*e.n+e.r*(e.n-1):0,manual:true});checkFinish();show()}
   else if(b.dataset.start&&!resting())openTimer(PROG().find(x=>x.id===b.dataset.start));
   else if(b.dataset.eq){eqT=b.dataset.eq;renderEq();$('eqm').classList.add('on')}
-  else if(b.dataset.dish){const d=D.dishes[decodeURIComponent(b.dataset.dish)];if(d){addMeal(d.name,d.kcal,d.prot,{carbs:d.carbs,fat:d.fat,items:d.items,quick:true});flash('Added '+d.name);$('pastm').classList.remove('on')}}
+  else if(b.dataset.dish){const d=D.dishes[decodeURIComponent(b.dataset.dish)];if(d){/* open it in the estimate card so it can be checked, edited and given a day */
+    aiBlob=null;aiRes={name:d.name,kcal:d.kcal||0,prot:d.prot||0,carbs:d.carbs||0,fat:d.fat||0,items:d.items||[],conf:'',note:'',manual:true,saved:true};renderEst();
+    $('pastm').classList.remove('on');setTimeout(()=>$('aiOut').scrollIntoView({behavior:'smooth',block:'center'}),250)}}
   else if(b.dataset.undish){delete D.dishes[decodeURIComponent(b.dataset.undish)];save();renderPast();renderQuick()}
   else if(b.dataset.del!==undefined){const m=todayMeals().splice(+b.dataset.del,1)[0];if(m)LOG('meal_del',{name:m.name,kcal:m.kcal,mealT:m.t});save();show()}
   else if(b.id==='wSave'){if(logWeight(parseFloat($('wIn').value)))show();else $('wIn').focus()}
@@ -1310,7 +1312,7 @@ function renderEst(){
   const r=aiRes;
   $('aiOut').innerHTML=`<div class="est">
     <label for="eN" class="mute" style="font-size:13px">Meal</label><input id="eN" value="${esc(r.name)}">
-    <div class="k">${r.kcal} kcal</div>${r.manual?'<small>Entered by hand, no AI used.</small>':`<small>Confidence: ${esc(r.conf||'unknown')}</small>`}
+    <div class="k">${r.kcal} kcal</div>${r.saved?'<small>From your earlier meals.</small>':r.manual?'<small>Entered by hand, no AI used.</small>':`<small>Confidence: ${esc(r.conf||'unknown')}</small>`}
     <ul>${r.items.map(i=>`<li>${esc(i.name)}${i.grams?` · ${num(i.grams)} g`:''} · ${num(i.kcal)} kcal</li>`).join('')}</ul>
     ${r.note?`<small>${esc(r.note)}</small>`:''}
     <div class="f3"><div><label for="eK">Kcal</label><input id="eK" type="number" inputmode="numeric" value="${r.kcal}"></div><div><label for="eP">Protein</label><input id="eP" type="number" inputmode="numeric" value="${r.prot}"></div><div><label for="eC">Carbs</label><input id="eC" type="number" inputmode="numeric" value="${r.carbs}"></div><div><label for="eF">Fat</label><input id="eF" type="number" inputmode="numeric" value="${r.fat}"></div></div>
