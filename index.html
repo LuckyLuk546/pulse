@@ -190,6 +190,20 @@ header>div{max-width:520px;margin:0 auto;display:flex;justify-content:space-betw
 #meals .md .in{padding:6px 0 4px;opacity:0;transform:translateY(-6px);transition:opacity .3s .05s,transform .3s .05s}
 #meals>li.open .md .in{opacity:1;transform:none}
 #meals .md ul{margin:4px 0 0;padding-left:18px;color:var(--mute);font-size:14px}
+.mlist{list-style:none;margin:10px 0 0;padding:0}
+.mlist>li{padding:8px 0;border-top:1px solid var(--line)}
+.mlist .mh{display:flex;align-items:center;gap:8px}
+.mlist .mt{flex:1;display:flex;align-items:center;gap:10px;background:transparent;padding:0;text-align:left;font-weight:400;min-height:52px}
+.mlist .mt>div{flex:1;min-width:0}
+.mlist .mt svg{flex:none;color:var(--nut);transition:transform .4s cubic-bezier(.2,.8,.2,1)}
+.mlist>li.open .mt svg{transform:rotate(180deg)}
+.mlist .mh>button[data-del]{background:transparent;color:var(--mute);width:44px;font-size:20px;padding:0}
+.mlist .md{display:grid;grid-template-rows:0fr;transition:grid-template-rows .4s cubic-bezier(.2,.8,.2,1)}
+.mlist>li.open .md{grid-template-rows:1fr}
+.mlist .md>div{overflow:hidden;min-height:0}
+.mlist .md .in{padding:6px 0 4px;opacity:0;transform:translateY(-6px);transition:opacity .3s .05s,transform .3s .05s}
+.mlist>li.open .md .in{opacity:1;transform:none}
+.mlist .md ul{margin:4px 0 0;padding-left:18px;color:var(--mute);font-size:14px}
 </style>
 <section class="view" id="v-nutrition">
   <div class="top"><a href="#home" aria-label="Back">‹</a><div class="tt"><h2 style="color:var(--nut)">Nutrition</h2><small id="nTitle"></small></div></div>
@@ -289,7 +303,8 @@ header>div{max-width:520px;margin:0 auto;display:flex;justify-content:space-betw
   <div class="card" id="aiSet" style="display:none"><b>AI calorie estimates</b>
     <small style="display:block">Outside Claude the app uses Google Gemini. Get a free API key at aistudio.google.com (Get API key). The key stays on this phone.</small>
     <div class="pf2"><label for="gKey">Gemini API key</label><input id="gKey" type="password" autocomplete="off" placeholder="Paste your key">
-    <label for="gModel">Model</label><input id="gModel" placeholder="gemini-flash-latest"></div></div>
+    <label for="gModel">Model</label><input id="gModel" placeholder="gemini-flash-latest"></div>
+    <button type="button" id="daBtn" style="margin-top:12px;width:100%">Translate food names to Danish</button><small id="daMsg" aria-live="polite" style="display:block;margin-top:6px"></small></div>
   <div class="card" id="syCard"><b>Cloud backup</b><small style="display:block">Your data is encrypted with your passphrase and saved to GitHub, so it survives reinstalling the app or a new phone. Without the passphrase nobody can read it, not even you, so write it down.</small>
     <div id="syOff"><label for="syRepo" style="margin-top:10px;display:block">Repo (owner/name)</label><input id="syRepo" value="LuckyLuk546/pulse" autocomplete="off" autocapitalize="off" spellcheck="false">
       <label for="syTok" style="margin-top:8px;display:block">Access token</label><input id="syTok" type="password" placeholder="github_pat_…" autocomplete="off">
@@ -672,11 +687,17 @@ $('nRing').onclick=$('nExp').onclick=toggleNut;$('nRing').onkeydown=e=>{if(e.key
 const DOPEN=new Set();let EOPEN=false;
 const keyDate=k=>{const [y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
 const CHEV='<svg class="i" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
+/* one logged meal: title line with kcal/protein/time, arrow to open bars and ingredients, delete */
+function mealRow(x,i,k,whose){const r=calc(),op=MOPEN.has(x.t),pc=(a,b)=>Math.min(100,b?a/b*100:0),
+  mb=(lab,a,b,u)=>`<b>${lab}</b> <small>${fmt(a)} ${u} · ${Math.round(b?a/b*100:0)}% of ${whose} ${fmt(b)}</small><div class="bar"><i data-w="${pc(a,b)}" style="width:${op?pc(a,b):0}%"></i></div>`;
+  return `<li${op?' class="open"':''} data-mt="${x.t}"><div class="mh"><button type="button" class="mt" data-mopen="${x.t}" aria-expanded="${op}"><div><b>${esc(x.name)}</b><br><small>${x.kcal} kcal · ${x.prot||0} g protein${x.ai?' · AI estimate':''} · ${clock(x.t)}</small></div><svg class="i" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button><button data-del="${i}" data-dk="${k}" aria-label="Delete ${esc(x.name)}">×</button></div>
+    <div class="md"><div><div class="in">${mb('Calories',x.kcal||0,r.kcal,'kcal')}${mb('Protein',x.prot||0,r.prot,'g')}${x.carbs||x.fat?mb('Carbs',x.carbs||0,r.carbs,'g')+mb('Fat',x.fat||0,r.fat,'g'):'<small>Added by hand: no carbs or fat info.</small>'}
+    ${x.items&&x.items.length?`<ul>${x.items.map(it=>`<li>${esc(it.name)}${it.grams?` · ${Math.round(+it.grams||0)} g`:''}${it.kcal?` · ${Math.round(+it.kcal||0)} kcal`:''}</li>`).join('')}</ul>`:''}</div></div></div></li>`}
 function dayBlock(k,label){const m=D.meals[k]||[],r=calc(),kc=sum(m,'kcal'),pr=sum(m,'prot'),cb=sum(m,'carbs'),ft=sum(m,'fat'),op=DOPEN.has(k),pc=(a,b)=>Math.min(100,b?a/b*100:0);
-  const bar=(lab,a,b,u)=>`<b>${lab}</b> <small>${fmt(a)} / ${fmt(b)} ${u}</small><div class="bar"><i data-w="${pc(a,b)}" style="width:${op?pc(a,b):0}%"></i></div>`;
+  const bar=(lab,a,b,u)=>`<b>${lab}</b> <small>${fmt(a)} / ${fmt(b)} ${u}</small><div class="bar dsb"><i data-w="${pc(a,b)}" style="width:${op?pc(a,b):0}%"></i></div>`;
   return `<div class="dblk${op?' open':''}"><button type="button" class="dh${m.length?'':' nob'}" ${m.length?`data-dopen="${k}" aria-expanded="${op}"`:'disabled'}><div><b>${label}</b><br><small>${fmt(kc)} / ${fmt(r.kcal)} kcal · ${m.length} meal${m.length===1?'':'s'}</small><div class="bar"><i style="width:${pc(kc,r.kcal)}%"></i></div></div>${m.length?CHEV:''}</button>
     ${m.length?`<div class="dmd"><div><div class="in">${bar('Protein',pr,r.prot,'g')}${bar('Carbs',cb,r.carbs,'g')}${bar('Fat',ft,r.fat,'g')}
-      <ul class="dml">${m.map(x=>`<li><b>${esc(x.name)}</b><br><small>${x.kcal} kcal · ${x.prot||0} g protein${x.carbs||x.fat?` · ${x.carbs||0} g carbs · ${x.fat||0} g fat`:''} · ${clock(x.t)}</small>${x.items&&x.items.length?`<ul>${x.items.map(it=>`<li>${esc(it.name)}${it.grams?` · ${Math.round(+it.grams||0)} g`:''}${it.kcal?` · ${Math.round(+it.kcal||0)} kcal`:''}</li>`).join('')}</ul>`:''}</li>`).join('')}</ul></div></div></div>`:''}</div>`}
+      <ul class="mlist">${m.map((x,i)=>mealRow(x,i,k,"the day's")).join('')}</ul></div></div></div>`:''}</div>`}
 function renderDays(){const now=new Date(),yk=dayKey(now.getTime()-864e5),tk=dayKey(now.getTime());
   $('dYest').innerHTML=dayBlock(yk,'Yesterday');
   const old=Object.keys(D.meals).filter(k=>k!==tk&&k!==yk&&(D.meals[k]||[]).length&&keyDate(k)<now).sort((a,b)=>keyDate(b)-keyDate(a));
@@ -686,7 +707,7 @@ function renderDays(){const now=new Date(),yk=dayKey(now.getTime()-864e5),tk=day
 document.addEventListener('click',e=>{const b=e.target.closest('[data-dopen],[data-early]');if(!b)return;const box=b.parentNode;
   if(b.dataset.early){EOPEN=!EOPEN;box.classList.toggle('open',EOPEN);b.setAttribute('aria-expanded',EOPEN);return}
   const k=b.dataset.dopen,on=!DOPEN.has(k);on?DOPEN.add(k):DOPEN.delete(k);box.classList.toggle('open',on);b.setAttribute('aria-expanded',on);
-  box.querySelectorAll(':scope>.dmd .bar i').forEach((x,i)=>{x.style.transitionDelay=on?(.12+i*.07)+'s':'0s';requestAnimationFrame(()=>x.style.width=(on?x.dataset.w:0)+'%')})});
+  box.querySelectorAll(':scope>.dmd .dsb i').forEach((x,i)=>{x.style.transitionDelay=on?(.12+i*.07)+'s':'0s';requestAnimationFrame(()=>x.style.width=(on?x.dataset.w:0)+'%')})});
 function renderNutrition(){renderQuick();renderDays();
   const r=calc(),m=todayMeals(),kc=sum(m,'kcal'),pr=sum(m,'prot');
   $('nTitle').textContent=D.profile.goal==='muscle'?'Lean bulk targets':'Cut targets';
@@ -700,9 +721,7 @@ function renderNutrition(){renderQuick();renderDays();
     ${m.some(x=>!x.carbs&&!x.fat)?'<div class="row2"><small>Meals added by hand only count kcal and protein.</small></div>':''}`;
   $('nCard').classList.toggle('open',open);for(const id of ['nRing','nExp'])$(id).setAttribute('aria-expanded',open);
   const pc=(a,b)=>Math.min(100,b?a/b*100:0),mb=(lab,a,b,u)=>`<b>${lab}</b> <small>${fmt(a)} ${u} · ${Math.round(b?a/b*100:0)}% of today's ${fmt(b)}</small><div class="bar"><i data-w="${pc(a,b)}" style="width:0%"></i></div>`;
-  $('meals').innerHTML=m.map((x,i)=>`<li${MOPEN.has(x.t)?' class="open"':''} data-mt="${x.t}"><div class="mh"><button type="button" class="mt" data-mopen="${x.t}" aria-expanded="${MOPEN.has(x.t)}"><div><b>${esc(x.name)}</b><br><small>${x.kcal} kcal · ${x.prot||0} g protein${x.ai?' · AI estimate':''} · ${clock(x.t)}</small></div><svg class="i" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button><button data-del="${i}" aria-label="Delete ${esc(x.name)}">×</button></div>
-    <div class="md"><div><div class="in">${mb('Calories',x.kcal||0,r.kcal,'kcal')}${mb('Protein',x.prot||0,r.prot,'g')}${x.carbs||x.fat?mb('Carbs',x.carbs||0,r.carbs,'g')+mb('Fat',x.fat||0,r.fat,'g'):'<small>Added by hand: no carbs or fat info.</small>'}
-    ${x.items&&x.items.length?`<ul>${x.items.map(it=>`<li>${esc(it.name)}${it.grams?` · ${Math.round(+it.grams||0)} g`:''}${it.kcal?` · ${Math.round(+it.kcal||0)} kcal`:''}</li>`).join('')}</ul>`:''}</div></div></div></li>`).join('');
+  $('meals').innerHTML=m.map((x,i)=>mealRow(x,i,dayKey(Date.now()),"today's")).join('');
   requestAnimationFrame(()=>document.querySelectorAll('#meals li.open .bar i').forEach(b=>b.style.width=b.dataset.w+'%'));
   $('mEmpty').style.display=m.length?'none':'block';
 }
@@ -731,7 +750,7 @@ function renderQuick(){$('pastBtn').hidden=!dishList().length}
 function renderPast(){const q=dKey($('pastQ').value),L=dishList().filter(([k])=>!q||k.includes(q));
   $('pastList').innerHTML=L.length?L.map(([k,d])=>`<li><button type="button" class="pick" data-dish="${esc(encodeURIComponent(k))}"><b>${esc(d.name)}</b><small>${d.kcal} kcal · ${d.prot} g protein${d.n>1?` · had ${d.n}×`:''}</small></button><button type="button" class="rm" data-undish="${esc(encodeURIComponent(k))}" aria-label="Remove ${esc(d.name)} from the list">✕</button></li>`).join(''):'<li><small>No earlier meals yet. Meals you log show up here.</small></li>'}
 /* confirm before deleting anything */
-let CFM=null;function askDel(text,ok,fn){$('cfmX').textContent=text;$('cfmOk').textContent=ok;CFM=fn;$('cfm').classList.add('on');setTimeout(()=>$('cfmNo').focus(),50)}
+let CFM=null;function askDel(text,ok,fn,title){$('cfmT').textContent=title||'Delete?';$('cfmX').textContent=text;$('cfmOk').textContent=ok;CFM=fn;$('cfm').classList.add('on');setTimeout(()=>$('cfmNo').focus(),50)}
 $('cfmNo').onclick=()=>{CFM=null;$('cfm').classList.remove('on')};
 $('cfmOk').onclick=()=>{const f=CFM;CFM=null;$('cfm').classList.remove('on');if(f)f()};
 /* Swap one of today's exercises for another that trains the same thing */
@@ -893,7 +912,7 @@ const MO={
  ohp:{A:{H:[104,84],t:102,A:[100,142],W:[108.5,52],hd:22,ln:1},B:{H:[102,84],t:90,A:[100,142],W:[103,9.5],hd:-8,ln:1},K:[{H:[104,84],t:102,A:[100,142],W:[108.5,52],hd:22,ln:1},{H:[104.5,84],t:103,A:[100,142],W:[110,28],hd:38,ln:1},{H:[102,84],t:90,A:[100,142],W:[103,9.5],hd:-8,ln:1},{H:[104.5,84],t:103,A:[100,142],W:[110,28],hd:38,ln:1}],period:1.7,Kg:[[0,1,2],[2,3,0]],pk:{e:'d'}},
  pullup:{A:{H:[100,83],t:95,A:[97,140],W:[100,13],fa:-50},B:{H:[92.5,50],t:105,A:[98,106],W:[100,13],fa:-45},pk:{e:'d',k:'f'},nofloor:1,props:['pbar:70,12,130']},
  latpd:{A:{H:[96,114],t:95,A:[126,142],W:[102,40]},B:{H:[96,114],t:100,A:[126,142],W:[104,74]},pk:{e:'d'},props:['seat:70,120,112']},
- tablerow:{A:{H:[123.6,139.8],t:178,A:[181,142],W:[88,103.5],fa:120},B:{H:[126.1,122.3],t:160,A:[181,142],W:[88,103.5],fa:110},pk:{e:'d'},props:['table:88,102,150']},
+ tablerow:{A:{H:[123.6,139.8],t:178,A:[181,142],W:[88,103.5],fa:120},B:{H:[126.1,122.3],t:160,A:[181,142],W:[88,103.5],fa:110},pk:{e:'f'},props:['table:88,102,150']},
  bbrow:{A:{H:[92,84],t:20,A:[100,142],W:[126,108]},B:{H:[92,84],t:20,A:[100,142],W:[114,92]},pk:{e:'u'}},
  dbrow:{A:{H:[92,84],t:20,A:[100,142],W:[126,108],W2:[148,100]},B:{H:[92,84],t:20,A:[100,142],W:[112,92],W2:[148,100]},pk:{e:'u',e2:'d'},props:['bench:136,102,176']},
  cablerow:{grip:1,A:{H:[80,120],t:80,A:[134,128],W:[120,90]},B:{H:[80,120],t:100,A:[134,128],W:[94,92]},pk:{e:'b',k:'u'},props:['seat:56,123,104']},
@@ -1225,7 +1244,10 @@ document.body.addEventListener('click',e=>{
     aiBlob=null;aiRes={name:d.name,kcal:d.kcal||0,prot:d.prot||0,carbs:d.carbs||0,fat:d.fat||0,items:d.items||[],conf:'',note:'',manual:true,saved:true};renderEst();
     $('pastm').classList.remove('on');setTimeout(()=>$('aiOut').scrollIntoView({behavior:'smooth',block:'center'}),250)}}
   else if(b.dataset.undish){const k=decodeURIComponent(b.dataset.undish),d=D.dishes[k];if(d)askDel(`Remove “${d.name}” from your earlier meals? Meals you already logged stay.`,'Remove',()=>{delete D.dishes[k];save();renderPast();renderQuick()})}
-  else if(b.dataset.del!==undefined){const i=+b.dataset.del,m=todayMeals()[i];if(m)askDel(`Delete “${m.name}” (${m.kcal} kcal) from today?`,'Delete',()=>{const x=todayMeals().indexOf(m);if(x<0)return;todayMeals().splice(x,1);LOG('meal_del',{name:m.name,kcal:m.kcal,mealT:m.t});save();show()})}
+  else if(b.dataset.del!==undefined){const k=b.dataset.dk||dayKey(Date.now()),arr=D.meals[k]||[],m=arr[+b.dataset.del];if(!m)return;
+    const ago=Math.round((new Date().setHours(0,0,0,0)-keyDate(k).getTime())/864e5),when=ago<=0?'today':ago===1?'yesterday':ago+' days ago';
+    const del=()=>{const x=arr.indexOf(m);if(x<0)return;arr.splice(x,1);LOG('meal_del',{name:m.name,kcal:m.kcal,mealT:m.t,day:k});save();show()};
+    askDel(`Delete “${m.name}” (${m.kcal} kcal) from ${when}?`,'Delete',ago<=0?del:()=>setTimeout(()=>askDel(`You are changing a past day: ${when}${ago>1?' ('+keyDate(k).toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'short'})+')':''}. Its totals will change. Delete “${m.name}” for good?`,'Yes, delete',del,'Changing a past day'),280))}
   else if(b.id==='wSave'){if(logWeight(parseFloat($('wIn').value)))show();else $('wIn').focus()}
   else if(b.id==='endRest'){D.session.fin=Date.now()-D.restH*H;roll();show()}
   else if(b.id==='resetDay'){LOG('session_reset');for(const k in D.lifts)D.lifts[k]=D.lifts[k].filter(x=>x.sid!==D.session.start);D.session.checks={};D.session.sets={};D.session.fin=null;save();show()}
@@ -1317,20 +1339,25 @@ async function toDanish(){
   for(const d of Object.values(D.dishes||{})){if(d.name)names.add(d.name);for(const it of d.items||[])if(it&&it.name)names.add(it.name)}
   const list=[...names];if(!list.length){D.daDone=1;save();return}
   const map={};
-  for(let i=0;i<list.length;i+=60){const part=list.slice(i,i+60);
+  for(let i=0;i<list.length;i+=25){const part=list.slice(i,i+25);
     const prompt=`Translate these food and meal names from a Danish user's fitness log into everyday Danish, the way a Dane would write them (for example "Danish rye bread (rugbrød)" becomes "Rugbrød", "Butter or spread" becomes "Smør", "Liver pâté" becomes "Leverpostej"). Keep names that are already Danish as they are. Keep amounts and counts such as "(2 stk)". Keep them short.
 Names: ${JSON.stringify(part)}
-Reply with JSON only: {"t":[...]} with exactly ${part.length} strings in the same order.`;
+Reply with JSON only: an object whose keys are the names exactly as given and whose values are the Danish names, like {"Butter or spread":"Smør"}.`;
     const r=STANDALONE?await gemini(prompt):await SAMPLE.json(prompt,{});
-    if(!r||!Array.isArray(r.t)||r.t.length!==part.length)throw new Error('bad reply');
-    part.forEach((n,j)=>{const t=String(r.t[j]||'').trim();if(t)map[n]=t.slice(0,80)})}
+    const obj=r&&typeof r==='object'?(Array.isArray(r.t)?Object.fromEntries(part.map((n,j)=>[n,r.t[j]])):r):{};
+    let got=0;for(const n of part){const t=obj[n];if(typeof t==='string'&&t.trim()){map[n]=t.trim().slice(0,80);got++}}
+    if(!got)throw new Error('The AI did not return any names')}
   const tr=n=>map[n]||n;
   for(const day of Object.values(D.meals||{}))for(const m of day||[]){m.name=tr(m.name);for(const it of m.items||[])if(it)it.name=tr(it.name)}
   const nd={};for(const d of Object.values(D.dishes||{})){d.name=tr(d.name);for(const it of d.items||[])if(it)it.name=tr(it.name);const k=dKey(d.name);
     if(nd[k]){nd[k].n=(nd[k].n||0)+(d.n||0);if((d.last||0)>(nd[k].last||0))Object.assign(nd[k],{...d,n:nd[k].n})}else nd[k]=d}
   D.dishes=nd;D.daDone=1;save();show();flash('Food names are now in Danish');
 }
-setTimeout(()=>toDanish().catch(()=>{}),2500);
+$('daBtn').onclick=async()=>{const b=$('daBtn');b.disabled=true;$('daMsg').textContent='Translating…';D.daDone=0;
+  try{if(STANDALONE&&!LS('pulse_gemini'))throw{code:'nokey'};await toDanish();$('daMsg').textContent=D.daDone?'Done. Your meals now have Danish names.':'Could not start. Are you online?'}
+  catch(e){$('daMsg').textContent=e&&e.code==='nokey'?'Add your Gemini API key above first.':e&&e.code==='rate_limited'?'Gemini is busy. Try again in a minute.':'Did not work: '+(e&&(e.message||e.code)||'unknown error')}
+  b.disabled=false};
+setTimeout(()=>toDanish().catch(e=>{if(!D.daTried){D.daTried=1;save();flash('Could not translate food names yet. Try Profile → Translate food names.')}}),2500);
 if(!STANDALONE)claude.use('sample').then(async s=>{
   if(!s)return;SAMPLE=s;setTimeout(()=>toDanish().catch(()=>{}),500);
   try{IMGOK=!!(await s.limits()).images}catch(e){}
