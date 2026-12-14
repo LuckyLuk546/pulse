@@ -1310,8 +1310,29 @@ async function gemini(prompt,blob){
   const j=await res.json(),txt=(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('');
   return JSON.parse(txt.replace(/^\s*```(json)?/,'').replace(/```\s*$/,''));
 }
+/* One-time: put meals logged before Danish names into Danish too (meal names, ingredients and earlier meals) */
+async function toDanish(){
+  if(D.daDone||!navigator.onLine)return;if(!STANDALONE&&!SAMPLE)return;if(STANDALONE&&!LS('pulse_gemini'))return;
+  const names=new Set();for(const day of Object.values(D.meals||{}))for(const m of day||[]){if(m.name)names.add(m.name);for(const it of m.items||[])if(it&&it.name)names.add(it.name)}
+  for(const d of Object.values(D.dishes||{})){if(d.name)names.add(d.name);for(const it of d.items||[])if(it&&it.name)names.add(it.name)}
+  const list=[...names];if(!list.length){D.daDone=1;save();return}
+  const map={};
+  for(let i=0;i<list.length;i+=60){const part=list.slice(i,i+60);
+    const prompt=`Translate these food and meal names from a Danish user's fitness log into everyday Danish, the way a Dane would write them (for example "Danish rye bread (rugbrød)" becomes "Rugbrød", "Butter or spread" becomes "Smør", "Liver pâté" becomes "Leverpostej"). Keep names that are already Danish as they are. Keep amounts and counts such as "(2 stk)". Keep them short.
+Names: ${JSON.stringify(part)}
+Reply with JSON only: {"t":[...]} with exactly ${part.length} strings in the same order.`;
+    const r=STANDALONE?await gemini(prompt):await SAMPLE.json(prompt,{});
+    if(!r||!Array.isArray(r.t)||r.t.length!==part.length)throw new Error('bad reply');
+    part.forEach((n,j)=>{const t=String(r.t[j]||'').trim();if(t)map[n]=t.slice(0,80)})}
+  const tr=n=>map[n]||n;
+  for(const day of Object.values(D.meals||{}))for(const m of day||[]){m.name=tr(m.name);for(const it of m.items||[])if(it)it.name=tr(it.name)}
+  const nd={};for(const d of Object.values(D.dishes||{})){d.name=tr(d.name);for(const it of d.items||[])if(it)it.name=tr(it.name);const k=dKey(d.name);
+    if(nd[k]){nd[k].n=(nd[k].n||0)+(d.n||0);if((d.last||0)>(nd[k].last||0))Object.assign(nd[k],{...d,n:nd[k].n})}else nd[k]=d}
+  D.dishes=nd;D.daDone=1;save();show();flash('Food names are now in Danish');
+}
+setTimeout(()=>toDanish().catch(()=>{}),2500);
 if(!STANDALONE)claude.use('sample').then(async s=>{
-  if(!s)return;SAMPLE=s;
+  if(!s)return;SAMPLE=s;setTimeout(()=>toDanish().catch(()=>{}),500);
   try{IMGOK=!!(await s.limits()).images}catch(e){}
   $('aiCard').classList.add('on');
   if(!IMGOK){$('aiSnap').style.display='none';$('aiGal').nextElementSibling.style.display='none'}
