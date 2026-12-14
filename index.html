@@ -267,6 +267,7 @@ header>div{max-width:520px;margin:0 auto;display:flex;justify-content:space-betw
 </style>
 <section class="view" id="v-profile">
   <div class="top"><a href="#home" aria-label="Back">‹</a><div class="tt"><h2>Profile</h2></div></div>
+  <a class="bc" href="#review" id="revLink"><b>Review animations</b><span class="mute" id="revLinkS"></span></a>
   <style>
   .ph{display:flex;gap:16px;align-items:center}
   .pava{width:112px;height:112px;border-radius:50%;flex:none;overflow:hidden;background:#fff;color:#111;display:grid;place-content:center;font-size:44px;font-weight:800;border:3px solid #fff}
@@ -319,6 +320,31 @@ header>div{max-width:520px;margin:0 auto;display:flex;justify-content:space-betw
   <p style="margin:22px 4px 8px;font-size:12px;color:var(--mute)">Credits: 3D model <a href="https://sketchfab.com/3d-models/generalized-human-body-ff827a4f988d4ebbb7435e579e72848e">“Generalized Human Body” by tashtego</a>, CC BY-NC 4.0, posed for Pulse. 3D engine three.js (MIT).</p>
   <div class="card"><b>Your numbers</b><div id="pRes"></div>
     <p><small>Calories use the Mifflin-St Jeor formula with an activity factor from your training days. They are estimates: check your weight every week and adjust by 100–200 kcal if it moves too fast or too slow.</small></p></div>
+</section>
+<section class="view" id="v-review">
+  <div class="top"><a href="#profile" aria-label="Back">‹</a><div class="tt"><h2>Review animations</h2></div></div>
+  <style>
+  #revTop{position:sticky;top:0;z-index:3;background:var(--bg,#111);padding:10px 0 8px;font-weight:800;font-size:17px}
+  #revTop small{display:block;font-weight:600;color:var(--mute);font-size:13px;margin-top:2px}
+  .rvl{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
+  .rvl li{background:var(--card);border-radius:14px;padding:12px 14px;display:flex;gap:10px;align-items:center;cursor:pointer}
+  .rvl li b{flex:1;font-weight:700}
+  .rvl li i{font-style:normal;font-size:12px;font-weight:800;border-radius:99px;padding:4px 9px;white-space:nowrap}
+  .rvl .ok i{background:#2e7d32;color:#fff}.rvl .fix i{background:#e08a1e;color:#111}.rvl .pend i{background:var(--line);color:var(--ink)}
+  .rvl li small{display:block;color:var(--mute);font-size:12px;margin-top:3px;font-weight:500}
+  .rvb{display:grid;gap:8px;margin-top:12px}
+  .rvb button{min-height:46px;border-radius:14px;font-weight:800}
+  #gRev{margin:12px 0 4px;display:grid;gap:8px}
+  #gRev[hidden]{display:none}
+  #gRev .r2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  #gRev button{min-height:48px;border-radius:14px;font-weight:800}
+  #gRevOk{background:#2e7d32;color:#fff}#gRevFix{background:#e08a1e;color:#111}
+  #gRevNote{width:100%;min-height:84px;border-radius:12px;padding:10px;font:inherit;background:var(--line);color:var(--ink);border:0;box-sizing:border-box}
+  #gRevLeft{color:var(--mute);font-size:13px;font-weight:700;text-align:center}
+  </style>
+  <div id="revTop"></div>
+  <div class="rvb" id="revBtns"></div>
+  <ul class="rvl" id="revList"></ul>
 </section>
 </main>
 
@@ -398,6 +424,8 @@ header>div{max-width:520px;margin:0 auto;display:flex;justify-content:space-betw
   <div class="gh"><h2 id="gTitle"></h2><button id="gX" aria-label="Close">×</button></div>
   <div class="gwrap"><svg id="gFig" class="gfig" viewBox="0 0 200 150" role="img" aria-label="Start and finish position"></svg><div id="gLoad" class="gload" hidden role="status" aria-label="Loading"><i class="gspin"></i></div></div>
   <div id="g3d"></div>
+  <div id="gRev" hidden><div id="gRevLeft"></div><div class="r2"><button id="gRevOk">✓ Approve</button><button id="gRevFix">✎ Needs change</button></div>
+    <div id="gRevFixBox" hidden><textarea id="gRevNote" placeholder="What should change?"></textarea><div class="r2" style="margin-top:8px"><button id="gRevSave" class="go">Save &amp; next</button><button id="gRevSkip">Skip</button></div></div></div>
   <div class="gbody" id="gBody"></div>
   <div class="glg" id="gLegend"></div>
   <p class="gdesc" id="gDesc"></p>
@@ -434,7 +462,7 @@ header>div{max-width:520px;margin:0 auto;display:flex;justify-content:space-betw
   <div class="row"><button id="eqAll">Tick all</button><button id="eqX" class="go">Done</button></div>
 </div></div>
 
-<script>window.PULSEV='67';
+<script>window.PULSEV='68';
 {
 const $=id=>document.getElementById(id);
 const C=326.7,H=36e5,KEY='pulse_v2';
@@ -729,6 +757,7 @@ function renderNutrition(){renderQuick();renderDays();
 }
 const PF={pName:'name',pSex:'sex',pAge:'age',pH:'h',pW:'w',pTW:'tw',pGoal:'goal',pDays:'days',pCardio:'cardio'};
 function renderProfile(){
+  {const l=revLeft(),f=revAll().filter(x=>(revSt(x.id)||{}).s==='fix').length;$('revLinkS').textContent=l?`${l} animations left to review`:f?`${f} need changes · copy the notes for Claude`:'All approved';}
   for(const id in PF)if(document.activeElement!==$(id))$(id).value=D.profile[PF[id]];
   const r=calc(),p=D.profile,mus=p.goal==='muscle';
   $('pRes').innerHTML=`<div class="res">
@@ -796,13 +825,51 @@ $('pastQ').oninput=renderPast;
     try{rec.start();b.classList.add('on')}catch(err){rec=null}
   })}
 
-const VIEWS=['home','strength','cardio','nutrition','profile'];
+const VIEWS=['home','strength','cardio','nutrition','profile','review'];
 const curView=()=>VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'home';
 function show(){
   roll();ensureProgram();renderHeader();const v=curView();
   VIEWS.forEach(x=>$('v-'+x).classList.toggle('on',x===v));
   if(v!=='strength')stopRest();
-  ({home:renderHome,strength:renderStrength,cardio:renderCardio,nutrition:renderNutrition,profile:renderProfile})[v]();
+  ({home:renderHome,strength:renderStrength,cardio:renderCardio,nutrition:renderNutrition,profile:renderProfile,review:renderReview})[v]();
+}
+/* Animation review: go through every exercise animation, approve it or note what to change */
+function revAll(){const seen=new Set(),out=[];for(const x of [...LIB,...CLIB]){if(seen.has(x[0])||!EXI[x[0]])continue;seen.add(x[0]);out.push({id:x[0],name:x[1]})}return out}
+function revSt(id){return(D.rev||{})[id]}
+function revLeft(){return revAll().filter(x=>!revSt(x.id)).length}
+function revEsc(t){return String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function renderReview(){
+  const all=revAll(),left=all.filter(x=>!revSt(x.id)),fix=all.filter(x=>(revSt(x.id)||{}).s==='fix'),ok=all.length-left.length-fix.length;
+  $('revTop').innerHTML=`${left.length} of ${all.length} animations left to review<small>${ok} approved · ${fix.length} need changes</small>`;
+  $('revBtns').innerHTML=(left.length?`<button class="go" id="revGo">${left.length===all.length?'Start review':'Continue review'}</button>`:'')+
+    (!left.length&&fix.length?`<button class="go" id="revCopy">Copy notes for Claude</button><button id="revRound">Start new round (review the ${fix.length} changed)</button>`:'')+
+    (!left.length&&!fix.length?`<div class="bc"><b>All animations approved 🎉</b></div>`:'');
+  $('revList').innerHTML=all.map(x=>{const r=revSt(x.id),c=!r?'pend':r.s;return `<li class="${c}" data-id="${x.id}"><b>${revEsc(x.name)}${r&&r.s==='fix'&&r.n?`<small>${revEsc(r.n)}</small>`:''}</b><i>${!r?'To review':r.s==='ok'?'✓ Approved':'✎ Change'}</i></li>`}).join('');
+  if($('revGo'))$('revGo').onclick=()=>{const n=left[0];if(n)revOpen(n.id)};
+  if($('revCopy'))$('revCopy').onclick=revCopy;
+  if($('revRound'))$('revRound').onclick=()=>{askDel(`Set the ${fix.length} animations that needed changes back to "to review"? Their notes will be cleared.`,'Start round',()=>{for(const x of fix)delete D.rev[x.id];save();renderReview()},'New review round')};
+}
+let REVID=null;
+function revOpen(id){
+  const x=revAll().find(e=>e.id===id);if(!x)return;REVID=id;openGuide(id);
+  $('gTitle').textContent=x.name;$('gRev').hidden=false;$('gRevFixBox').hidden=true;
+  const r=revSt(id);$('gRevNote').value=r&&r.n||'';
+  $('gRevLeft').textContent=`${revLeft()} left to review`+(r?` · this one: ${r.s==='ok'?'approved':'needs change'}`:'');
+}
+function revNext(){
+  const all=revAll(),i=all.findIndex(x=>x.id===REVID),order=[...all.slice(i+1),...all.slice(0,i+1)],n=order.find(x=>!revSt(x.id));
+  closeGuide();if(n)setTimeout(()=>revOpen(n.id),120);else renderReview();
+}
+function revSet(v){D.rev=D.rev||{};D.rev[REVID]=v;save();revNext()}
+$('gRevOk').onclick=()=>revSet({s:'ok'});
+$('gRevFix').onclick=()=>{$('gRevFixBox').hidden=false;$('gRevNote').focus()};
+$('gRevSave').onclick=()=>{const n=$('gRevNote').value.trim();if(!n){$('gRevNote').focus();return}revSet({s:'fix',n})};
+$('gRevSkip').onclick=()=>{$('gRevFixBox').hidden=true};
+new MutationObserver(()=>{if(!$('guide').classList.contains('on')){$('gRev').hidden=true;if(curView()==='review')renderReview()}}).observe($('guide'),{attributes:true,attributeFilter:['class']});
+function revCopy(){
+  const t='Animation fixes for Pulse:\n'+revAll().filter(x=>(revSt(x.id)||{}).s==='fix').map(x=>`- ${x.name} (${x.id}): ${revSt(x.id).n}`).join('\n');
+  const done=()=>{$('revCopy').textContent='Copied ✓ Paste it to Claude';setTimeout(()=>{if($('revCopy'))$('revCopy').textContent='Copy notes for Claude'},2500)};
+  if(navigator.clipboard)navigator.clipboard.writeText(t).then(done,()=>prompt('Copy this:',t));else prompt('Copy this:',t);
 }
 let lastV=curView();
 function animRings(){const v=$('v-'+curView());if(!v)return;v.querySelectorAll('circle.fg').forEach(c=>{const t=c.style.strokeDashoffset||c.getAttribute('stroke-dashoffset');if(!t)return;c.style.transition='none';c.style.strokeDashoffset=c.getAttribute('stroke-dasharray')||'326.7';c.getBoundingClientRect();c.style.transition='';requestAnimationFrame(()=>c.style.strokeDashoffset=t)});
