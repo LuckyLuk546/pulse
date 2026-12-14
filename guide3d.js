@@ -108,7 +108,7 @@ function pose(mo,P,sg,gik,props){
       if(mo.frel||(mo.frel2&&side==='L')){/* foot angle relative to the shin: 0 = right angle at the ankle, positive = toes pointed */
         const sz=da.z,sy=da.y,l=Math.hypot(sz,sy)||1,a=-sy/l,b=sz/l,th=fv*Math.PI/180;aim(B['DEF-foot'+side],B['DEF-toe'+side],new THREE.Vector3(0,-a*Math.sin(th)+b*Math.cos(th),a*Math.cos(th)+b*Math.sin(th)))}
       else{const fa=(fv-30)*Math.PI/180;aim(B['DEF-foot'+side],B['DEF-toe'+side],new THREE.Vector3(0,Math.sin(fa),Math.cos(fa)))}
-      J[tk]=wp('DEF-foot'+side);
+      J[tk]=wp('DEF-foot'+side);if(B['DEF-toe'+side])J['T'+tk]=wp('DEF-toe'+side);
     }
   }
   const arms=front?[['L','W','er',1],['R','W2','el',-1]]:[['R','W','e',0],['L','W2','e2',0]];
@@ -133,6 +133,9 @@ function pose(mo,P,sg,gik,props){
         const c=(wp('DEF-upper_armR').x+wp('DEF-upper_armL').x)/2,sx=wp('DEF-upper_arm'+side).x-c,v=dir3(S,G),n=new THREE.Vector3(1,0,0).cross(v).normalize();
         const a=Math.asin(Math.min(.95,((Math.abs(sx)-.05)/s)/Math.max(1e-6,v.length())));const q=new THREE.Quaternion().setFromAxisAngle(n,a);
         if(Math.sign(v.clone().applyQuaternion(q).x)!==-Math.sign(sx))q.setFromAxisAngle(n,-a);de.applyQuaternion(q);dg.applyQuaternion(q)}
+      if(props&&props.includes('elbout')){/* hands stay put, elbows swing out to the sides of the body */
+        const n=dir3(S,G).clone().applyQuaternion(new THREE.Quaternion()).normalize(),v=de.clone().add(dg),nn=v.clone().normalize(),c=(wp('DEF-upper_armR').x+wp('DEF-upper_armL').x)/2,sd=Math.sign(wp('DEF-upper_arm'+side).x-c);
+        const q=new THREE.Quaternion().setFromAxisAngle(nn,.55);if(Math.sign(de.clone().applyQuaternion(q).x-de.x)!==sd)q.setFromAxisAngle(nn,-.55);de.applyQuaternion(q);dg.applyQuaternion(q)}
       let h=armHinge(de,dg,side,torso0.clone().applyQuaternion(pivot.quaternion));
       if(mo.flat){/* hands planted: the elbow always folds the same way, so keep the bend axis even when the arm is straight */
         const c=new THREE.Vector3().crossVectors(de.clone().normalize(),dg.clone().normalize());if(c.lengthSq()>1e-8)h=c.normalize()}
@@ -225,7 +228,10 @@ function buildProps(mo,P,props,J,nofloor){
     else if(n==='table'){G.add(box(-.45,.45,Y(a[1])-.035,Y(a[1]),Z(a[0]),Z(a[2]),MAT.dark));for(const x of[-.4,.4])for(const z of[Z(a[0])+.02,Z(a[2])-.06])G.add(box(x-.02,x+.02,0,Y(a[1])-.035,z,z+.04,MAT.eq))}
     else if(n==='rower'){/* seat under the hips, foot stretcher, flywheel housing and chain to the handle */
       const sy=Math.max(.1,J.H.y-.09);G.add(box(-.15,.15,.05,sy,J.H.z-.14,J.H.z+.14,MAT.dark));
-      const fz=Math.max(J.A?J.A.z:0,J.A2?J.A2.z:0)+.07,fy=Math.max(.12,(J.A?J.A.y:.2));const fp=box(-.17,.17,-.13,.13,-.015,.015,MAT.eq);fp.position.set(0,fy,fz);fp.rotation.x=-.5;G.add(fp);
+      if(J.A&&J.TA){/* foot plate flat against the soles */const a0=J.A2&&J.TA2?J.A.clone().add(J.A2).multiplyScalar(.5):J.A,t0=J.A2&&J.TA2?J.TA.clone().add(J.TA2).multiplyScalar(.5):J.TA;
+        const d=t0.clone().sub(a0).normalize(),n=new THREE.Vector3(1,0,0).cross(d).normalize();if(n.z<0)n.negate();
+        const fp=new THREE.Mesh(new THREE.BoxGeometry(.36,.3,.025),MAT.eq);fp.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(1,0,0),d,n));
+        fp.position.copy(a0.clone().lerp(t0,.45)).addScaledVector(n,.06);G.add(fp);G.add(box(-.04,.04,.04,fp.position.y,fp.position.z-.03,fp.position.z+.03,MAT.eq))}
       const wz=Z(a[0]||168),wy=Y(a[1]||118);const fw=cyl(.2,.22,MAT.dark);fw.rotation.z=Math.PI/2;fw.position.set(0,wy,wz);G.add(fw);G.add(box(-.06,.06,.05,wy,wz-.04,wz+.04,MAT.eq));
       const h0=hands[0],h1=hands[1]||hands[0],hc=h0.clone().add(h1).multiplyScalar(.5);G.add(rod(new THREE.Vector3(-.24,hc.y,hc.z),new THREE.Vector3(.24,hc.y,hc.z),.016,MAT.pc));G.add(rod(hc,new THREE.Vector3(0,wy,wz),.006,MAT.steel))}
     else if(n==='ellip'){/* elliptical: base, a pad under each foot, a column and long handle arms */
@@ -243,7 +249,7 @@ function buildProps(mo,P,props,J,nofloor){
     else if(n==='step'){G.add(box(-.3,.3,0,Y(a[1]),Z(a[0]),Z(a[2]),MAT.dark))}
     else if(n==='bag'){const b=cyl(.17,1.05,MAT.bag);b.position.set(0,Y(57),Z(146));G.add(b);G.add(rod(new THREE.Vector3(0,Y(22),Z(146)),new THREE.Vector3(0,Y(0),Z(146)),.006,MAT.steel))}
     else if(n==='pedal'){const t=new THREE.Mesh(new THREE.TorusGeometry(12*s,.012,8,32),MAT.eq);t.position.set(0,Y(a[1]),Z(a[0]));t.rotation.y=Math.PI/2;G.add(t);G.add(box(-.03,.03,0,Y(a[1]),Z(a[0])-.02,Z(a[0])+.02,MAT.eq))}
-    else if(n==='platform'){const A=J.A;const pl=box(-.25,.25,-.25,.25,0,.03,MAT.eq);pl.position.copy(A).addScaledVector(new THREE.Vector3(0,.3,.95).normalize(),.07);pl.rotation.x=-Math.PI/3.2;G.add(pl)}
+    else if(n==='platform'){/* sled plate parallel to the back rest */const A=J.A,th=-(P.t-90)*Math.PI/180;const pl=box(-.25,.25,-.25,.25,-.015,.015,MAT.eq);pl.rotation.x=th;pl.position.copy(A).addScaledVector(new THREE.Vector3(0,-Math.sin(th),Math.cos(th)),.075);G.add(pl)}
     else if(n==='backrest'){const a1=J.H.clone().addScaledVector(J.fwd,-.14).addScaledVector(J.up,-.08),a2=J.S.clone().addScaledVector(J.fwd,-.14).addScaledVector(J.up,.12);const r=rod(a1,a2,.1,MAT.dark);r.scale.set(2.2,1,.6);G.add(r)}
     else if(n==='rope'){const h=hands,th=J.ropeA!==undefined?J.ropeA:(J.H.y>R3.hipC.y+.05?Math.PI:0);const c=J.H.clone().addScaledVector(J.up,.32),R=1.28;
       const apex=c.clone().add(new THREE.Vector3(0,Math.cos(th)*R,Math.sin(th)*R*.55));if(apex.y<.01)apex.y=.01;
