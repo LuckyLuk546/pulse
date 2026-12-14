@@ -99,6 +99,9 @@ function pose(mo,P,sg,gik,props){
       const hip=to2(wp('DEF-thigh'+side)),tgt=P[tk]||P.A;
       const [K,An]=gik(hip,tgt,L.th/s,L.sh/s,pk[kk]||pk.k||'f',kk+'3',sg);
       const dk=dir3(hip,K),da=dir3(K,An);
+      if(props&&props.includes('stance')){/* feet a bit wider: tilt the whole leg out to its own side */
+        const sd=Math.sign(wp('DEF-thigh'+side).x-(wp('DEF-thighR').x+wp('DEF-thighL').x)/2)||1,q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),.13*sd);
+        if(Math.sign(new THREE.Vector3(0,-1,0).applyQuaternion(q).x)!==sd)q.setFromAxisAngle(new THREE.Vector3(0,0,1),-.13*sd);dk.applyQuaternion(q);da.applyQuaternion(q)}
       if(mo.lh){/* legs out in front: fixed knee hinge so the legs never roll */
         const h=new THREE.Vector3(mo.lh,0,0).applyQuaternion(pivot.quaternion);
         for(const n of ['DEF-thigh'+side,'DEF-thigh'+side+'001'])aimH(B[n],dk,h);for(const n of ['DEF-shin'+side,'DEF-shin'+side+'001'])aimH(B[n],da,h)}
