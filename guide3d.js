@@ -122,6 +122,10 @@ function pose(mo,P,sg,gik,props){
         const sh=props.includes('narrow')?-(Math.abs(sx)-.06):props.includes('wide2')?.22:.14,lim=props.includes('wide2')?.97:.8;
         const v=dir3(S,G),vp=v.clone().addScaledVector(ax,-v.dot(ax)),a=Math.asin(Math.min(lim,(Math.abs(sh)/s)/Math.max(1e-6,vp.length())));
         const want=sd*Math.sign(sh),q=new THREE.Quaternion().setFromAxisAngle(ax,a);if(Math.sign(v.clone().applyQuaternion(q).x-v.x)!==want)q.setFromAxisAngle(ax,-a);de.applyQuaternion(q);dg.applyQuaternion(q)}
+      if(mo.flare){/* deep bottom: swing the elbow out to the side around the shoulder-hand line, hand stays put */
+        const v=dir3(S,G),n=v.clone().normalize(),fold=Math.max(0,1-v.length()/((L.ua+L.fa)/s)),b=Math.min(1.35,fold*mo.flare);
+        const c=(wp('DEF-upper_armR').x+wp('DEF-upper_armL').x)/2,sd=Math.sign(wp('DEF-upper_arm'+side).x-c);
+        const q=new THREE.Quaternion().setFromAxisAngle(n,b);if(Math.sign(de.clone().applyQuaternion(q).x-de.x)!==sd)q.setFromAxisAngle(n,-b);de.applyQuaternion(q);dg.applyQuaternion(q)}
       let h=armHinge(de,dg,side,torso0.clone().applyQuaternion(pivot.quaternion));
       if(mo.flat){/* hands planted: the elbow always folds the same way, so keep the bend axis even when the arm is straight */
         const c=new THREE.Vector3().crossVectors(de.clone().normalize(),dg.clone().normalize());if(c.lengthSq()>1e-8)h=c.normalize()}
