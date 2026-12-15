@@ -141,7 +141,7 @@ header>div{max-width:520px;margin:0 auto;display:flex;justify-content:space-betw
   <div class="top"><a href="#home" aria-label="Back">‹</a><div class="tt"><h2 style="color:var(--str)">Strength</h2><small id="sTitle"></small></div><span class="cnt" id="sCnt"></span><button class="gear" data-eq="s" aria-label="Equipment settings"><svg class="i cog" viewBox="0 0 24 24"><path d="M19.45 9.69 L22.05 10.27 L22.05 13.73 L19.45 14.31 L18.90 15.64 L20.33 17.89 L17.89 20.33 L15.64 18.90 L14.31 19.45 L13.73 22.05 L10.27 22.05 L9.69 19.45 L8.36 18.90 L6.11 20.33 L3.67 17.89 L5.10 15.64 L4.55 14.31 L1.95 13.73 L1.95 10.27 L4.55 9.69 L5.10 8.36 L3.67 6.11 L6.11 3.67 L8.36 5.10 L9.69 4.55 L10.27 1.95 L13.73 1.95 L14.31 4.55 L15.64 5.10 L17.89 3.67 L20.33 6.11 L18.90 8.36Z"/><circle cx="12" cy="12" r="3.2"/></svg></button></div>
   <div id="sLock"></div>
   <div id="sList"></div>
-  <button type="button" id="sEnd" class="endw" hidden>Finish workout now</button>
+  <button type="button" id="sEnd" class="endw" hidden>Finish strength now</button>
   <div class="card"><b>Workout windows</b><br><small id="winInfo"></small></div>
 </section>
 
@@ -476,7 +476,7 @@ header>div{max-width:520px;margin:0 auto;display:flex;justify-content:space-betw
   <div class="row"><button id="eqAll">Tick all</button><button id="eqX" class="go">Done</button></div>
 </div></div>
 
-<script>window.PULSEV='79';
+<script>window.PULSEV='80';
 {
 const $=id=>document.getElementById(id);
 const C=326.7,H=36e5,KEY='pulse_v2';
@@ -634,6 +634,8 @@ const doneSets=e=>(D.session.checks[e.id]||[]).filter(Boolean).length;
 const isDone=e=>doneSets(e)>=e.sets;
 const count=t=>{const l=PROG().filter(e=>!t||e.t===t);return[l.filter(isDone).length,l.length]};
 const resting=()=>!!D.session.fin;
+/* strength ended early on its own: only strength rests, cardio keeps its own window */
+const sResting=()=>resting()||!!D.session.sfin;
 /* Workout windows: rest until the muscles have recovered, then an open window sized so you still hit your training days per week.
    I = ideal hours between sessions, C = closed (recovery) hours, O = open hours (at least 24). */
 function winPlan(){const dd=+D.profile.days||4,I=168/dd,C=dd>=4?18:dd===3?44:48;return{I,C,O:Math.max(24,Math.round(I+(I-C)/2-C))}}
@@ -652,6 +654,12 @@ function winC(){
   if(S.cfin)return{st:'closed',left:S.cfin+p.C*H-now,tot:p.C*H};
   const c=S.cprev+(p.C+p.O)*H;return now<c?{st:'open',left:c-now,tot:p.O*H}:{st:'late',left:0};
 }
+function winS(){
+  const p=winPlan(),now=Date.now(),S=D.session;
+  if(S.fin||(!S.sfin&&!S.sprev))return win();
+  if(S.sfin)return{st:'closed',left:S.sfin+p.C*H-now,tot:p.C*H};
+  const c=S.sprev+(p.C+p.O)*H;return now<c?{st:'open',left:c-now,tot:p.O*H}:{st:'late',left:0};
+}
 function winBox(col,w){
   w=w||win();let lbl,val,p;
   if(w.st==='closed'){lbl='Workout window opening in';val=hms(w.left);p=1-w.left/w.tot}
@@ -664,20 +672,25 @@ function roll(){
   const S=D.session;
   if(S.program){const [cd,cn]=count('c');if(!S.fin&&!S.cfin&&cn&&cd>=cn){const l=[...D.log].reverse().find(x=>x.type==='cardio'&&x.sid===S.start);S.cfin=l?l.t:Date.now();save()}}
   if(!S.fin&&S.cfin&&Date.now()>=S.cfin+winPlan().C*H){S.cprev=S.cfin;S.cfin=null;for(const e of PROG())if(e.t==='c')delete S.checks[e.id];save()}
+  if(!S.fin&&S.sfin&&Date.now()>=S.sfin+winPlan().C*H){const P=PROG().filter(e=>e.t==='s');
+    D.sessions.push({start:S.start,fin:S.sfin,kind:S.program.kind,early:true,part:'strength',profile:{w:D.profile.w,goal:D.profile.goal},items:P.map(e=>({id:e.id,name:e.name,type:'strength',target:e.sets+'×'+e.reps,sets:(S.sets[e.id]||[]).filter(Boolean),done:isDone(e)}))});
+    D.hist.unshift({start:S.start,fin:S.sfin,n:count('s')[0],of:P.length,kind:S.program.kind,early:true});D.hist=D.hist.slice(0,30);
+    S.sprev=S.sfin;S.sfin=null;for(const e of P){delete S.checks[e.id];if(S.sets)delete S.sets[e.id]}save()}
   if(D.session.fin&&Date.now()>=restEnd()){archive();D.hist.unshift({start:D.session.start,fin:D.session.fin,n:count()[0],of:PROG().length,kind:D.session.program.kind,early:!!D.session.early});D.hist=D.hist.slice(0,30);D.session=newSession();ensureProgram();save()}
 }
-function finishEarly(){const [d,n]=count();
-  askDel(`End this workout now with ${d} of ${n} exercises done? What you did is saved, and the rest timer starts.`,'Finish workout',()=>{
-    const S=D.session,P=PROG();S.early=true;S.fin=Date.now();
-    LOG('session_done',{kind:S.program.kind,mins:Math.round((S.fin-S.start)/6e4),early:true,done:d,of:n,
-      items:P.map(e=>({id:e.id,name:e.name,sets:e.t==='s'?doneSets(e)+'/'+e.sets:null,done:isDone(e)}))});
-    beep(660,.6);stopRest();save();show()},'Finish workout early')}
+function finishEarly(){const [d,n]=count('s');
+  askDel(`End strength now with ${d} of ${n} exercises done? What you did is saved and the strength rest timer starts. Cardio keeps its own window.`,'Finish strength',()=>{
+    const S=D.session,P=PROG().filter(e=>e.t==='s');S.sfin=Date.now();
+    LOG('strength_done',{kind:S.program.kind,mins:Math.round((S.sfin-S.start)/6e4),early:true,done:d,of:n,
+      items:P.map(e=>({id:e.id,name:e.name,sets:doneSets(e)+'/'+e.sets,done:isDone(e)}))});
+    beep(660,.6);stopRest();checkFinish();show()},'Finish strength early')}
 document.getElementById('sEnd').onclick=finishEarly;
 function checkFinish(){
   const [d,n]=count(),[cd,cn]=count('c');
   if(cn&&cd>=cn){if(!D.session.cfin)D.session.cfin=Date.now()}else D.session.cfin=null;
-  if(d>=n&&!D.session.fin){D.session.fin=Date.now();LOG('session_done',{kind:D.session.program.kind,mins:Math.round((D.session.fin-D.session.start)/6e4)});beep(660,.6);stopRest()}
-  else if(d<n&&!D.session.early)D.session.fin=null;
+  const S=D.session,both=!!S.sfin&&(!cn||cd>=cn);
+  if(!S.fin&&(d>=n||both)){S.fin=Date.now();S.early=d<n;LOG('session_done',{kind:S.program.kind,mins:Math.round((S.fin-S.start)/6e4),early:S.early,done:d,of:n});beep(660,.6);stopRest()}
+  else if(S.fin&&d<n&&!both&&!(S.early&&!S.sfin)){S.fin=null;S.early=false}
   save();
 }
 
@@ -690,8 +703,8 @@ const sum=(a,k)=>a.reduce((s,m)=>s+(+m[k]||0),0);
 
 function card(href,t,title,col,iconKey){
   const [d,n]=count(t);
-  const hot=!resting()&&d<n&&(t==='s'||count('s')[0]>=count('s')[1]);
-  return `<a class="fc ${hot?'hot':''}" href="${href}" style="--c:${col}"><div class="ft"><div><span class="ttl">${title}</span><span class="lv">${d} / ${n} ${t==='s'?esc(D.session.program.kind.toLowerCase())+' exercises':n===1?'block':'blocks'}</span></div><div class="cr">${miniSvg(n?d/n:0,col)}${ICON[iconKey]}</div></div>${winBox(col,t==='c'?winC():win())}</a>`;
+  const hot=t==='s'?!sResting()&&d<n:!resting()&&d<n&&(!!D.session.sfin||count('s')[0]>=count('s')[1]);
+  return `<a class="fc ${hot?'hot':''}" href="${href}" style="--c:${col}"><div class="ft"><div><span class="ttl">${title}</span><span class="lv">${d} / ${n} ${t==='s'?esc(D.session.program.kind.toLowerCase())+' exercises':n===1?'block':'blocks'}</span></div><div class="cr">${miniSvg(n?d/n:0,col)}${ICON[iconKey]}</div></div>${winBox(col,t==='c'?winC():winS())}</a>`;
 }
 
 function renderHeader(){
@@ -736,9 +749,10 @@ function renderHome(){
   $('histEmpty').style.display=D.hist.length?'none':'block';
 }
 
+const lockS=()=>!resting()&&D.session.sfin?`<div class="lock"><span>Strength finished early: ${count('s')[0]} of ${count('s')[1]} exercises done. Rest and recover until ${clock(D.session.sfin+winPlan().C*H)}.</span>${ICON.clock}</div>`:lockHtml();
 const lockHtml=()=>resting()?`<div class="lock"><span>${D.session.early?`Workout finished early: ${count()[0]} of ${count()[1]} exercises done.`:'Workout complete.'} Rest and recover until ${clock(restEnd())}.</span>${ICON.clock}</div>`:'';
 function renderStrength(){
-  const [d,n]=count('s');{const [ad,an]=count();$('sEnd').hidden=resting()||ad>=an;}$('sCnt').textContent=d+' / '+n;$('sLock').innerHTML=lockHtml();$('sTitle').textContent=D.session.program.kind;
+  const [d,n]=count('s');$('sEnd').hidden=sResting()||d>=n;$('sCnt').textContent=d+' / '+n;$('sLock').innerHTML=lockS();$('sTitle').textContent=D.session.program.kind;
   $('sList').innerHTML=PROG().filter(e=>e.t==='s').map(e=>{const c=D.session.checks[e.id]||[];
     const sv=D.session.sets[e.id]||[],g=sugg(e);
     return `<div class="card exc" data-cg="${e.id}"><button class="q" data-guide="${e.id}" aria-label="How to do ${esc(e.name)}">?</button><div class="ex ${isDone(e)?'done':''}"><div class="nm"><b>${esc(e.name)}</b><small>${e.sets} × ${esc(e.reps)} · rest ${e.rest} s</small>${g?`<span class="tgt">${g.txt}${g.plus?` <em>${g.plus}</em>`:''}</span>`:`<span class="tgt mute">${e.w?'Log your weight after each set':'Log your '+e.unit+' after each set'}</span>`}</div><small>${doneSets(e)}/${e.sets}</small></div>
@@ -1443,7 +1457,7 @@ document.body.addEventListener('click',e=>{
   if(!e.target.closest('button,a,input,select,label')){const c=e.target.closest('[data-cg]');if(c){openGuide(c.dataset.cg);return}}
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.guide){openGuide(b.dataset.guide);return}
-  if(b.dataset.ex&&!resting())openSet(b.dataset.ex,+b.dataset.i);
+  if(b.dataset.ex&&!sResting())openSet(b.dataset.ex,+b.dataset.i);
   else if(b.dataset.done&&!resting()){const id=b.dataset.done,on=!(D.session.checks[id]||[])[0],e=PROG().find(x=>x.id===id);D.session.checks[id]=[on];LOG(on?'cardio':'cardio_undo',{ex:id,name:e.name,work:e.w,rest:e.r,rounds:e.n,secs:on?e.w*e.n+e.r*(e.n-1):0,manual:true});checkFinish();show()}
   else if(b.dataset.start&&!resting())openTimer(PROG().find(x=>x.id===b.dataset.start));
   else if(b.dataset.eq){eqT=b.dataset.eq;renderEq();$('eqm').classList.add('on')}
