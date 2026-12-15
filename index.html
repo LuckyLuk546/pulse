@@ -473,7 +473,7 @@ header>div{max-width:520px;margin:0 auto;display:flex;justify-content:space-betw
   <div class="row"><button id="eqAll">Tick all</button><button id="eqX" class="go">Done</button></div>
 </div></div>
 
-<script>window.PULSEV='77';
+<script>window.PULSEV='78';
 {
 const $=id=>document.getElementById(id);
 const C=326.7,H=36e5,KEY='pulse_v2';
@@ -659,6 +659,7 @@ function winBox(col,w){
 
 function roll(){
   const S=D.session;
+  if(S.program){const [cd,cn]=count('c');if(!S.fin&&!S.cfin&&cn&&cd>=cn){const l=[...D.log].reverse().find(x=>x.type==='cardio'&&x.sid===S.start);S.cfin=l?l.t:Date.now();save()}}
   if(!S.fin&&S.cfin&&Date.now()>=S.cfin+winPlan().C*H){S.cprev=S.cfin;S.cfin=null;for(const e of PROG())if(e.t==='c')delete S.checks[e.id];save()}
   if(D.session.fin&&Date.now()>=restEnd()){archive();D.hist.unshift({start:D.session.start,fin:D.session.fin,n:count()[0],of:PROG().length,kind:D.session.program.kind});D.hist=D.hist.slice(0,30);D.session=newSession();ensureProgram();save()}
 }
