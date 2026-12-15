@@ -55,13 +55,9 @@ header>div{max-width:520px;margin:0 auto;display:flex;justify-content:space-betw
 #hName{font-size:24px;font-weight:800}
 #status{font-size:20px;font-weight:700;color:var(--ok)}
 #ava{width:56px;height:56px;border-radius:50%;display:grid;place-content:center;background:#fff;color:#111;font-size:22px;font-weight:800;text-decoration:none;flex:none;overflow:hidden;border:2px solid #fff}
-.hl{display:flex;align-items:center;gap:12px;min-width:0}
-#homeBtn{width:44px;height:44px;border-radius:12px;overflow:hidden;flex:none;display:block;-webkit-tap-highlight-color:transparent;transition:transform .15s}
-#homeBtn:active{transform:scale(.9)}
-#homeBtn img{width:100%;height:100%;display:block}
 #ava img,.pava img{width:100%;height:100%;object-fit:cover;display:block}
 </style>
-<header><div><div class="hl"><a id="homeBtn" href="#home" aria-label="Home"><img src="icon-192.png" alt=""></a><div><h1 id="hName">Pulse</h1><div id="status"></div></div></div><a id="ava" href="#profile" aria-label="Profile">P</a></div></header>
+<header><div><div><h1 id="hName">Pulse</h1><div id="status"></div></div><a id="ava" href="#profile" aria-label="Profile">P</a></div></header>
 
 <main>
 <style>
@@ -468,7 +464,7 @@ header>div{max-width:520px;margin:0 auto;display:flex;justify-content:space-betw
   <div class="row"><button id="eqAll">Tick all</button><button id="eqX" class="go">Done</button></div>
 </div></div>
 
-<script>window.PULSEV='73';
+<script>window.PULSEV='75';
 {
 const $=id=>document.getElementById(id);
 const C=326.7,H=36e5,KEY='pulse_v2';
@@ -729,7 +725,7 @@ function mealRow(x,i,k,whose){const r=calc(),op=MOPEN.has(x.t),pc=(a,b)=>Math.mi
   return `<li${op?' class="open"':''} data-mt="${x.t}"><div class="mh"><button type="button" class="mt" data-mopen="${x.t}" aria-expanded="${op}"><div><b>${esc(x.name)}</b><br><small>${x.kcal} kcal · ${x.prot||0} g protein${x.ai?' · AI estimate':''} · ${clock(x.t)}</small></div><svg class="i" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button><button data-del="${i}" data-dk="${k}" aria-label="Delete ${esc(x.name)}">×</button></div>
     <div class="md"><div><div class="in">${mb('Calories',x.kcal||0,r.kcal,'kcal')}${mb('Protein',x.prot||0,r.prot,'g')}${x.carbs||x.fat?mb('Carbs',x.carbs||0,r.carbs,'g')+mb('Fat',x.fat||0,r.fat,'g'):'<small>Added by hand: no carbs or fat info.</small>'}
     ${x.items&&x.items.length?`<ul>${x.items.map(it=>`<li>${esc(it.name)}${it.grams?` · ${Math.round(+it.grams||0)} g`:''}${it.kcal?` · ${Math.round(+it.kcal||0)} kcal`:''}</li>`).join('')}</ul>`:''}</div></div></div></li>`}
-function pctTag(a,b){if(!b)return'';const v=Math.round(a/b*100);return `<small class="pct">${v}%${v>100?` · ${v-100}% over`:''}</small>`}
+function pctTag(a,b){if(!b)return'';const v=Math.round(a/b*100);return `<small class="pct">${v}%</small>`}
 function dayBlock(k,label){const m=D.meals[k]||[],r=calc(),kc=sum(m,'kcal'),pr=sum(m,'prot'),cb=sum(m,'carbs'),ft=sum(m,'fat'),op=DOPEN.has(k),pc=(a,b)=>Math.min(100,b?a/b*100:0);
   const bar=(lab,a,b,u)=>`<b>${lab}</b> <small>${fmt(a)} / ${fmt(b)} ${u}</small>${pctTag(a,b)}<div class="bar dsb"><i data-w="${pc(a,b)}" style="width:${op?pc(a,b):0}%"></i></div>`;
   return `<div class="dblk${op?' open':''}"><button type="button" class="dh${m.length?'':' nob'}" ${m.length?`data-dopen="${k}" aria-expanded="${op}"`:'disabled'}><div><b>${label}</b><br><small>${fmt(kc)} / ${fmt(r.kcal)} kcal · ${m.length} meal${m.length===1?'':'s'}</small>${m.length?pctTag(kc,r.kcal):''}<div class="bar"><i style="width:${pc(kc,r.kcal)}%"></i></div></div>${m.length?CHEV:''}</button>
@@ -1680,16 +1676,14 @@ if(STANDALONE&&'serviceWorker' in navigator&&location.protocol==='https:')naviga
 /* Back gesture / back button: dialogs and views use the browser history, so Android's back swipe closes them instead of leaving the app */
 {
   const MOD={swm:()=>$('swm').classList.remove('on'),cfm:()=>{CFM=null;$('cfm').classList.remove('on')},pastm:()=>$('pastm').classList.remove('on'),guide:()=>closeGuide(),setm:()=>closeSet(),eqm:()=>{$('eqm').classList.remove('on');show()},tm:()=>closeTimer(),crop:()=>closeCrop()};
-  let fromPop=false,armed=false,homing=false,curD=(history.state&&history.state.d)||0;
+  let fromPop=false,armed=false;
   const isOn=id=>$(id).classList.contains('on');
   for(const id in MOD){let was=false;new MutationObserver(()=>{const on=isOn(id);if(on===was)return;was=on;
-    if(on){curD++;history.pushState({m:id,d:curD},'')}else if(!fromPop&&!homing&&history.state&&history.state.m===id)history.back()}).observe($(id),{attributes:true,attributeFilter:['class']})}
+    if(on)history.pushState({m:id},'');else if(!fromPop&&history.state&&history.state.m===id)history.back()}).observe($(id),{attributes:true,attributeFilter:['class']})}
   const toast=t=>{let el=$('toast');if(!el){el=document.createElement('div');el.id='toast';el.style.cssText='position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#2c2c33;color:#fff;padding:10px 16px;border-radius:12px;font-weight:700;z-index:20;font-size:14px';document.body.appendChild(el)}el.textContent=t;el.style.display='block';clearTimeout(el._t);el._t=setTimeout(()=>el.style.display='none',2000)};
   const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
-  if(standalone){history.replaceState({root:1},'');history.pushState({g:1,d:0},'');curD=0}
+  if(standalone){history.replaceState({root:1},'');history.pushState({g:1},'')}
   window.addEventListener('popstate',()=>{
-    if(history.state&&'d' in history.state)curD=history.state.d;
-    if(homing){homing=false;if(curView()!=='home')location.replace('#home');return}
     const open=Object.keys(MOD).filter(isOn);
     if(open.length){fromPop=true;MOD[open[open.length-1]]();fromPop=false;return}
     if(standalone&&history.state&&history.state.root&&curView()==='home'){
@@ -1697,14 +1691,7 @@ if(STANDALONE&&'serviceWorker' in navigator&&location.protocol==='https:')naviga
       armed=true;toast('Swipe back again to close Pulse');history.pushState({g:1},'');setTimeout(()=>armed=false,2000);
     }
   });
-  window.addEventListener('hashchange',()=>{const st=history.state||{};if('d' in st)return;const home=curView()==='home';curD=home?0:curD+1;
-    history.replaceState(Object.assign({},st,home?{d:0}:{v:1,d:curD}),'')});
-  /* App icon in the header: from anywhere (views and open dialogs) jump straight back to the home page */
-  $('homeBtn').addEventListener('click',e=>{e.preventDefault();
-    const open=Object.keys(MOD).filter(isOn);
-    if(!open.length&&curView()==='home'){scrollTo({top:0,behavior:'smooth'});return}
-    homing=true;open.reverse().forEach(id=>MOD[id]());
-    if(curD>0)history.go(-curD);else{setTimeout(()=>homing=false,0);location.replace('#home')}});
+  window.addEventListener('hashchange',()=>{if(curView()!=='home')history.replaceState(Object.assign({},history.state,{v:1}),'')});
   document.addEventListener('click',e=>{const a=e.target.closest('.top a[href="#home"]');if(!a)return;if(history.state&&history.state.v){e.preventDefault();history.back()}});
 }
 
