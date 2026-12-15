@@ -43,6 +43,8 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stro
 h1,h2{margin:0;line-height:1.1}
 .sec{font-size:20px;font-weight:700;margin:26px 0 4px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.pct{float:right;margin-left:8px;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -462,7 +464,7 @@ header>div{max-width:520px;margin:0 auto;display:flex;justify-content:space-betw
   <div class="row"><button id="eqAll">Tick all</button><button id="eqX" class="go">Done</button></div>
 </div></div>
 
-<script>window.PULSEV='72';
+<script>window.PULSEV='73';
 {
 const $=id=>document.getElementById(id);
 const C=326.7,H=36e5,KEY='pulse_v2';
@@ -723,9 +725,10 @@ function mealRow(x,i,k,whose){const r=calc(),op=MOPEN.has(x.t),pc=(a,b)=>Math.mi
   return `<li${op?' class="open"':''} data-mt="${x.t}"><div class="mh"><button type="button" class="mt" data-mopen="${x.t}" aria-expanded="${op}"><div><b>${esc(x.name)}</b><br><small>${x.kcal} kcal · ${x.prot||0} g protein${x.ai?' · AI estimate':''} · ${clock(x.t)}</small></div><svg class="i" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button><button data-del="${i}" data-dk="${k}" aria-label="Delete ${esc(x.name)}">×</button></div>
     <div class="md"><div><div class="in">${mb('Calories',x.kcal||0,r.kcal,'kcal')}${mb('Protein',x.prot||0,r.prot,'g')}${x.carbs||x.fat?mb('Carbs',x.carbs||0,r.carbs,'g')+mb('Fat',x.fat||0,r.fat,'g'):'<small>Added by hand: no carbs or fat info.</small>'}
     ${x.items&&x.items.length?`<ul>${x.items.map(it=>`<li>${esc(it.name)}${it.grams?` · ${Math.round(+it.grams||0)} g`:''}${it.kcal?` · ${Math.round(+it.kcal||0)} kcal`:''}</li>`).join('')}</ul>`:''}</div></div></div></li>`}
+function pctTag(a,b){if(!b)return'';const v=Math.round(a/b*100);return `<small class="pct">${v}%${v>100?` · ${v-100}% over`:''}</small>`}
 function dayBlock(k,label){const m=D.meals[k]||[],r=calc(),kc=sum(m,'kcal'),pr=sum(m,'prot'),cb=sum(m,'carbs'),ft=sum(m,'fat'),op=DOPEN.has(k),pc=(a,b)=>Math.min(100,b?a/b*100:0);
-  const bar=(lab,a,b,u)=>`<b>${lab}</b> <small>${fmt(a)} / ${fmt(b)} ${u}</small><div class="bar dsb"><i data-w="${pc(a,b)}" style="width:${op?pc(a,b):0}%"></i></div>`;
-  return `<div class="dblk${op?' open':''}"><button type="button" class="dh${m.length?'':' nob'}" ${m.length?`data-dopen="${k}" aria-expanded="${op}"`:'disabled'}><div><b>${label}</b><br><small>${fmt(kc)} / ${fmt(r.kcal)} kcal · ${m.length} meal${m.length===1?'':'s'}</small><div class="bar"><i style="width:${pc(kc,r.kcal)}%"></i></div></div>${m.length?CHEV:''}</button>
+  const bar=(lab,a,b,u)=>`<b>${lab}</b> <small>${fmt(a)} / ${fmt(b)} ${u}</small>${pctTag(a,b)}<div class="bar dsb"><i data-w="${pc(a,b)}" style="width:${op?pc(a,b):0}%"></i></div>`;
+  return `<div class="dblk${op?' open':''}"><button type="button" class="dh${m.length?'':' nob'}" ${m.length?`data-dopen="${k}" aria-expanded="${op}"`:'disabled'}><div><b>${label}</b><br><small>${fmt(kc)} / ${fmt(r.kcal)} kcal · ${m.length} meal${m.length===1?'':'s'}</small>${m.length?pctTag(kc,r.kcal):''}<div class="bar"><i style="width:${pc(kc,r.kcal)}%"></i></div></div>${m.length?CHEV:''}</button>
     ${m.length?`<div class="dmd"><div><div class="in">${bar('Protein',pr,r.prot,'g')}${bar('Carbs',cb,r.carbs,'g')}${bar('Fat',ft,r.fat,'g')}
       <ul class="mlist">${m.map((x,i)=>mealRow(x,i,k,"the day's")).join('')}</ul></div></div></div>`:''}</div>`}
 function renderDays(){const now=new Date(),yk=dayKey(now.getTime()-864e5),tk=dayKey(now.getTime());
@@ -743,10 +746,10 @@ function renderNutrition(){renderQuick();renderDays();
   $('nTitle').textContent=D.profile.goal==='muscle'?'Lean bulk targets':'Cut targets';
   $('kKcal').textContent=fmt(kc);$('kGoal').textContent='of '+fmt(r.kcal)+' kcal';$('kRing').style.strokeDashoffset=ringOff(kc/r.kcal);
   const open=!!D.nOpen,cb=sum(m,'carbs'),ft=sum(m,'fat'),w=(a,b)=>open?Math.min(100,b?a/b*100:0):0,left=r.kcal-kc;
-  $('macros').innerHTML=`<b>Protein</b> <small>${pr} / ${r.prot} g</small><div class="bar"><i style="width:${Math.min(100,pr/r.prot*100)}%"></i></div>`;
-  $('nMoreIn').innerHTML=`<div class="row2"><b>Carbs</b> <small>${cb} / ${r.carbs} g</small><div class="bar"><i data-w="${Math.min(100,cb/r.carbs*100)}" style="width:${w(cb,r.carbs)}%"></i></div></div>
-    <div class="row2"><b>Fat</b> <small>${ft} / ${r.fat} g</small><div class="bar"><i data-w="${Math.min(100,ft/r.fat*100)}" style="width:${w(ft,r.fat)}%"></i></div></div>
-    <div class="row2"><b>Calories</b> <small>${fmt(kc)} / ${fmt(r.kcal)} kcal</small><div class="bar"><i data-w="${Math.min(100,kc/r.kcal*100)}" style="width:${w(kc,r.kcal)}%"></i></div></div>
+  $('macros').innerHTML=`<b>Protein</b> <small>${pr} / ${r.prot} g</small>${pctTag(pr,r.prot)}<div class="bar"><i style="width:${Math.min(100,pr/r.prot*100)}%"></i></div>`;
+  $('nMoreIn').innerHTML=`<div class="row2"><b>Carbs</b> <small>${cb} / ${r.carbs} g</small>${pctTag(cb,r.carbs)}<div class="bar"><i data-w="${Math.min(100,cb/r.carbs*100)}" style="width:${w(cb,r.carbs)}%"></i></div></div>
+    <div class="row2"><b>Fat</b> <small>${ft} / ${r.fat} g</small>${pctTag(ft,r.fat)}<div class="bar"><i data-w="${Math.min(100,ft/r.fat*100)}" style="width:${w(ft,r.fat)}%"></i></div></div>
+    <div class="row2"><b>Calories</b> <small>${fmt(kc)} / ${fmt(r.kcal)} kcal</small>${pctTag(kc,r.kcal)}<div class="bar"><i data-w="${Math.min(100,kc/r.kcal*100)}" style="width:${w(kc,r.kcal)}%"></i></div></div>
     <div class="row2 stats"><div><b>${m.length}</b><small>meal${m.length===1?'':'s'}</small></div><div><b>${left>=0?fmt(left):'+'+fmt(-left)}</b><small>${left>=0?'kcal left':'kcal over'}</small></div><div><b>${Math.max(0,r.prot-pr)}</b><small>g protein left</small></div></div>
     ${m.some(x=>!x.carbs&&!x.fat)?'<div class="row2"><small>Meals added by hand only count kcal and protein.</small></div>':''}`;
   $('nCard').classList.toggle('open',open);for(const id of ['nRing','nExp'])$(id).setAttribute('aria-expanded',open);
