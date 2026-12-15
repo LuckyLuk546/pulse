@@ -480,7 +480,7 @@ header>div{max-width:520px;margin:0 auto;display:flex;justify-content:space-betw
   <div class="row"><button id="eqAll">Tick all</button><button id="eqX" class="go">Done</button></div>
 </div></div>
 
-<script>window.PULSEV='83';
+<script>window.PULSEV='84';
 {
 const $=id=>document.getElementById(id);
 const C=326.7,H=36e5,KEY='pulse_v2';
@@ -783,9 +783,9 @@ const CHEV='<svg class="i" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
 /* one logged meal: title line with kcal/protein/time, arrow to open bars and ingredients, delete */
 function mealRow(x,i,k,whose){const r=calc(),op=MOPEN.has(x.t),pc=(a,b)=>Math.min(100,b?a/b*100:0),
   mb=(lab,a,b,u)=>`<b>${lab}</b> <small>${fmt(a)} ${u} · ${Math.round(b?a/b*100:0)}% of ${whose} ${fmt(b)}</small><div class="bar"><i data-w="${pc(a,b)}" style="width:${op?pc(a,b):0}%"></i></div>`;
-  return `<li${op?' class="open"':''} data-mt="${x.t}"><div class="mh"><button type="button" class="mt" data-mopen="${x.t}" aria-expanded="${op}"><div><b>${esc(x.name)}</b><br><small>${x.kcal} kcal · ${x.prot||0} g protein${x.ai?' · AI estimate':''} · ${clock(x.t)}</small></div><svg class="i" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button><button data-del="${i}" data-dk="${k}" aria-label="Delete ${esc(x.name)}">×</button></div>
-    <div class="md"><div><div class="in">${mb('Calories',x.kcal||0,r.kcal,'kcal')}${mb('Protein',x.prot||0,r.prot,'g')}${x.carbs||x.fat?mb('Carbs',x.carbs||0,r.carbs,'g')+mb('Fat',x.fat||0,r.fat,'g'):'<small>Added by hand: no carbs or fat info.</small>'}
-    ${x.items&&x.items.length?`<ul>${x.items.map(it=>`<li>${esc(it.name)}${it.grams?` · ${Math.round(+it.grams||0)} g`:''}${it.kcal?` · ${Math.round(+it.kcal||0)} kcal`:''}</li>`).join('')}</ul>`:''}</div></div></div></li>`}
+  return `<li${op?' class="open"':''} data-mt="${x.t}"><div class="mh"><button type="button" class="mt" data-mopen="${x.t}" aria-expanded="${op}"><div><b>${esc(x.name)}</b><br><small>${x.pending?'? kcal · ? g protein · Waiting for estimate':`${x.kcal} kcal · ${x.prot||0} g protein${x.ai?' · AI estimate':''}`} · ${clock(x.t)}</small></div><svg class="i" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button><button data-del="${i}" data-dk="${k}" aria-label="Delete ${esc(x.name)}">×</button></div>
+    <div class="md"><div><div class="in">${x.pending?`<small>Saved while the AI was unavailable. It will be estimated automatically as soon as possible.${x.desc?'<br>Note: '+esc(x.desc):''}${x.img?'<br>Photo saved.':''}</small>`:''}${x.pending?'':mb('Calories',x.kcal||0,r.kcal,'kcal')}${mb('Protein',x.prot||0,r.prot,'g')}${x.carbs||x.fat?mb('Carbs',x.carbs||0,r.carbs,'g')+mb('Fat',x.fat||0,r.fat,'g'):'<small>Added by hand: no carbs or fat info.</small>'}
+    ${!x.pending&&x.items&&x.items.length?`<ul>${x.items.map(it=>`<li>${esc(it.name)}${it.grams?` · ${Math.round(+it.grams||0)} g`:''}${it.kcal?` · ${Math.round(+it.kcal||0)} kcal`:''}</li>`).join('')}</ul>`:''}</div></div></div></li>`}
 function pctTag(a,b){if(!b)return'';const v=Math.round(a/b*100);return `<small class="pct">${v}%</small>`}
 function dayBlock(k,label){const m=D.meals[k]||[],r=calc(),kc=sum(m,'kcal'),pr=sum(m,'prot'),cb=sum(m,'carbs'),ft=sum(m,'fat'),op=DOPEN.has(k),pc=(a,b)=>Math.min(100,b?a/b*100:0);
   const bar=(lab,a,b,u)=>`<b>${lab}</b> <small>${fmt(a)} / ${fmt(b)} ${u}</small>${pctTag(a,b)}<div class="bar dsb"><i data-w="${pc(a,b)}" style="width:${op?pc(a,b):0}%"></i></div>`;
@@ -1602,6 +1602,39 @@ const onMealImg=async e=>{
 };
 $('aiFile').onchange=$('aiGal').onchange=onMealImg;
 const num=v=>Math.max(0,Math.round(+v||0));
+function mealPrompt(desc,hasImg){return `You estimate the calories and macros of a meal for a fitness log.
+${hasImg?'Use the photo to judge food types and portion sizes (compare with the plate, cutlery and hands).':'There is no photo; work from the description only.'}
+The user's note: """${desc||'(no note)'}"""
+If the photo shows packaging, a box, a nutrition label or a brand and product name, read it: use the label's own values (per 100 g or per serving) and the amount eaten, and say in the note that you used the label. If only the brand and product are visible, use your knowledge of that product's label.
+Rules: if the note gives weights or counts, trust them over the photo. Include likely hidden calories such as cooking oil, butter, dressing and sauce. Use typical values for cooked food. Be realistic, not optimistic.
+Write the meal name and every food name in everyday Danish, as a Dane would say it (for example rugbrød, smør, leverpostej, spegepølse, pålægschokolade, agurk, kyllingebryst, ris). Write the note in English.
+Reply with JSON only, in this shape:
+{"name":"short meal name in Danish","items":[{"name":"food in Danish","grams":0,"kcal":0}],"kcal":0,"protein_g":0,"carbs_g":0,"fat_g":0,"confidence":"low|medium|high","note":"one short sentence on what affects accuracy most"}`}
+async function estimateMeal(desc,blob){
+  const r=STANDALONE?await gemini(mealPrompt(desc,!!blob),blob):await SAMPLE.json(mealPrompt(desc,!!(blob&&IMGOK)),blob&&IMGOK?{images:[blob]}:{});
+  return {name:String(r.name||desc||'Meal').slice(0,60),kcal:num(r.kcal),prot:num(r.protein_g),carbs:num(r.carbs_g),fat:num(r.fat_g),items:Array.isArray(r.items)?r.items.slice(0,12):[],conf:String(r.confidence||''),note:String(r.note||'')};
+}
+/* Meals saved while the AI was unavailable: estimated later, automatically */
+async function smallPhoto(blob){try{const bmp=await createImageBitmap(blob),sc=Math.min(1,640/Math.max(bmp.width,bmp.height)),cv=document.createElement('canvas');
+  cv.width=Math.round(bmp.width*sc);cv.height=Math.round(bmp.height*sc);cv.getContext('2d').drawImage(bmp,0,0,cv.width,cv.height);return cv.toDataURL('image/jpeg',.72)}catch(e){return ''}}
+async function queueMeal(desc,blob){const t=Date.now(),k=dayKey(t),img=blob?await smallPhoto(blob):'';
+  const m={name:(desc||'Meal').slice(0,60),kcal:0,prot:0,carbs:0,fat:0,pending:true,desc,img,t};(D.meals[k]=D.meals[k]||[]).push(m);LOG('meal_pending',{t,desc});save();show()}
+let PBUSY=false;
+async function runPending(){
+  if(PBUSY||!navigator.onLine)return;if(STANDALONE&&!LS('pulse_gemini'))return;if(!STANDALONE&&!SAMPLE)return;
+  const list=[];for(const k in D.meals)for(const m of D.meals[k]||[])if(m&&m.pending)list.push(m);if(!list.length)return;
+  PBUSY=true;
+  try{for(const m of list){
+    let blob=null;if(m.img){try{blob=await (await fetch(m.img)).blob()}catch(e){}}
+    let r;try{r=await estimateMeal(m.desc||'',blob)}catch(e){break}
+    if(!m.pending)continue;
+    Object.assign(m,{name:r.name,kcal:r.kcal,prot:r.prot,carbs:r.carbs,fat:r.fat,items:r.items,ai:true,aiKcal:r.kcal});delete m.pending;delete m.img;
+    remember(m);LOG('meal',m);save();show();flash('Estimated: '+m.name+' · '+m.kcal+' kcal')}}
+  finally{PBUSY=false}
+}
+window.addEventListener('online',()=>setTimeout(runPending,1500));
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(runPending,1500)});
+setInterval(runPending,3*60*1000);setTimeout(runPending,3500);
 $('aiGo').onclick=async()=>{
   const desc=$('aiDesc').value.trim();
   if(!aiBlob&&!desc){$('aiOut').innerHTML='<p class="mute">Add a photo or a short description first.</p>';return}
@@ -1610,20 +1643,12 @@ $('aiGo').onclick=async()=>{
     const nm=desc.replace(km[0],'').replace(pm?pm[0]:'','').replace(/[,·\-\s]+$|^[,·\-\s]+/g,'').trim()||'Meal';
     aiRes={name:nm.slice(0,60),kcal:num(km[1]),prot:pm?num(pm[1]):0,carbs:0,fat:0,items:[],conf:'',note:'',manual:true};renderEst();return}
   $('aiGo').disabled=true;$('aiGo').textContent='Estimating…';$('aiOut').innerHTML='';
-  const prompt=`You estimate the calories and macros of a meal for a fitness log.
-${aiBlob?'Use the photo to judge food types and portion sizes (compare with the plate, cutlery and hands).':'There is no photo; work from the description only.'}
-The user's note: """${desc||'(no note)'}"""
-If the photo shows packaging, a box, a nutrition label or a brand and product name, read it: use the label's own values (per 100 g or per serving) and the amount eaten, and say in the note that you used the label. If only the brand and product are visible, use your knowledge of that product's label.
-Rules: if the note gives weights or counts, trust them over the photo. Include likely hidden calories such as cooking oil, butter, dressing and sauce. Use typical values for cooked food. Be realistic, not optimistic.
-Write the meal name and every food name in everyday Danish, as a Dane would say it (for example rugbrød, smør, leverpostej, spegepølse, pålægschokolade, agurk, kyllingebryst, ris). Write the note in English.
-Reply with JSON only, in this shape:
-{"name":"short meal name in Danish","items":[{"name":"food in Danish","grams":0,"kcal":0}],"kcal":0,"protein_g":0,"carbs_g":0,"fat_g":0,"confidence":"low|medium|high","note":"one short sentence on what affects accuracy most"}`;
-  try{
-    const r=STANDALONE?await gemini(prompt,aiBlob):await SAMPLE.json(prompt,aiBlob&&IMGOK?{images:[aiBlob]}:{});
-    aiRes={name:String(r.name||desc||'Meal').slice(0,60),kcal:num(r.kcal),prot:num(r.protein_g),carbs:num(r.carbs_g),fat:num(r.fat_g),items:Array.isArray(r.items)?r.items.slice(0,12):[],conf:String(r.confidence||''),note:String(r.note||'')};
-    renderEst();
-  }catch(err){
-    $('aiOut').innerHTML=`<p class="mute">${err&&err.code==='rate_limited'?'Too many requests right now. Try again in a minute.':err&&err.code==='not_granted'?'AI estimates were not allowed.':err&&err.code==='nokey'?'Add your free Gemini API key in your profile first.':err&&err.code==='http'?'Gemini said: '+esc(err.message):'Could not get an estimate. Try again.'}</p>`;
+  try{aiRes=await estimateMeal(desc,aiBlob);renderEst()}
+  catch(err){
+    if(err&&(err.code==='nokey'||err.code==='not_granted')){
+      $('aiOut').innerHTML=`<p class="mute">${err.code==='nokey'?'Add your free Gemini API key in your profile first.':'AI estimates were not allowed.'}</p>`}
+    else{const hadImg=!!aiBlob;await queueMeal(desc,aiBlob);clearAi();
+      $('aiOut').innerHTML=`<p class="mute">Couldn't get an estimate right now${err&&err.code==='http'?' (Gemini said: '+esc(err.message)+')':err&&err.code==='rate_limited'?' (Gemini is busy)':''}. The meal is saved with your ${hadImg?'photo and ':''}note, and the calories will be estimated automatically as soon as possible.</p>`}
   }
   $('aiGo').disabled=false;$('aiGo').textContent='Estimate calories';
 };
