@@ -473,7 +473,7 @@ header>div{max-width:520px;margin:0 auto;display:flex;justify-content:space-betw
   <div class="row"><button id="eqAll">Tick all</button><button id="eqX" class="go">Done</button></div>
 </div></div>
 
-<script>window.PULSEV='76';
+<script>window.PULSEV='77';
 {
 const $=id=>document.getElementById(id);
 const C=326.7,H=36e5,KEY='pulse_v2';
@@ -642,8 +642,15 @@ function win(){
   const c=lf+(p.C+p.O)*H;return now<c?{st:'open',left:c-now,tot:p.O*H}:{st:'late',left:0};
 }
 const hrs=ms=>{const m=Math.ceil(ms/6e4);return m<60?m+' min':Math.ceil(m/60)+' h'};
-function winBox(col){
-  const w=win();let lbl,val,p;
+/* Cardio has its own window until the full session (strength) is done; then both share the session window */
+function winC(){
+  const p=winPlan(),now=Date.now(),S=D.session;
+  if(S.fin||(!S.cfin&&!S.cprev))return win();
+  if(S.cfin)return{st:'closed',left:S.cfin+p.C*H-now,tot:p.C*H};
+  const c=S.cprev+(p.C+p.O)*H;return now<c?{st:'open',left:c-now,tot:p.O*H}:{st:'late',left:0};
+}
+function winBox(col,w){
+  w=w||win();let lbl,val,p;
   if(w.st==='closed'){lbl='Workout window opening in';val=hms(w.left);p=1-w.left/w.tot}
   else if(w.st==='open'){lbl='Workout window open';val=w.left==null?'Train any time':'Closes in '+hms(w.left);p=w.left==null?1:w.left/w.tot}
   else{lbl='Workout window missed';val='Train as soon as you can';p=0}
@@ -651,10 +658,13 @@ function winBox(col){
 }
 
 function roll(){
+  const S=D.session;
+  if(!S.fin&&S.cfin&&Date.now()>=S.cfin+winPlan().C*H){S.cprev=S.cfin;S.cfin=null;for(const e of PROG())if(e.t==='c')delete S.checks[e.id];save()}
   if(D.session.fin&&Date.now()>=restEnd()){archive();D.hist.unshift({start:D.session.start,fin:D.session.fin,n:count()[0],of:PROG().length,kind:D.session.program.kind});D.hist=D.hist.slice(0,30);D.session=newSession();ensureProgram();save()}
 }
 function checkFinish(){
-  const [d,n]=count();
+  const [d,n]=count(),[cd,cn]=count('c');
+  if(cn&&cd>=cn){if(!D.session.cfin)D.session.cfin=Date.now()}else D.session.cfin=null;
   if(d>=n&&!D.session.fin){D.session.fin=Date.now();LOG('session_done',{kind:D.session.program.kind,mins:Math.round((D.session.fin-D.session.start)/6e4)});beep(660,.6);stopRest()}
   else if(d<n)D.session.fin=null;
   save();
@@ -670,7 +680,7 @@ const sum=(a,k)=>a.reduce((s,m)=>s+(+m[k]||0),0);
 function card(href,t,title,col,iconKey){
   const [d,n]=count(t);
   const hot=!resting()&&d<n&&(t==='s'||count('s')[0]>=count('s')[1]);
-  return `<a class="fc ${hot?'hot':''}" href="${href}" style="--c:${col}"><div class="ft"><div><span class="ttl">${title}</span><span class="lv">${d} / ${n} ${t==='s'?esc(D.session.program.kind.toLowerCase())+' exercises':n===1?'block':'blocks'}</span></div><div class="cr">${miniSvg(n?d/n:0,col)}${ICON[iconKey]}</div></div>${winBox(col)}</a>`;
+  return `<a class="fc ${hot?'hot':''}" href="${href}" style="--c:${col}"><div class="ft"><div><span class="ttl">${title}</span><span class="lv">${d} / ${n} ${t==='s'?esc(D.session.program.kind.toLowerCase())+' exercises':n===1?'block':'blocks'}</span></div><div class="cr">${miniSvg(n?d/n:0,col)}${ICON[iconKey]}</div></div>${winBox(col,t==='c'?winC():win())}</a>`;
 }
 
 function renderHeader(){
