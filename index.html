@@ -480,7 +480,7 @@ header>div{max-width:520px;margin:0 auto;display:flex;justify-content:space-betw
   <div class="row"><button id="eqAll">Tick all</button><button id="eqX" class="go">Done</button></div>
 </div></div>
 
-<script>window.PULSEV='82';
+<script>window.PULSEV='83';
 {
 const $=id=>document.getElementById(id);
 const C=326.7,H=36e5,KEY='pulse_v2';
@@ -1475,7 +1475,7 @@ document.body.addEventListener('click',e=>{
     askDel(`Delete “${m.name}” (${m.kcal} kcal) from ${when}?`,'Delete',ago<=0?del:()=>setTimeout(()=>askDel(`You are changing a past day: ${when}${ago>1?' ('+keyDate(k).toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'short'})+')':''}. Its totals will change. Delete “${m.name}” for good?`,'Yes, delete',del,'Changing a past day'),280))}
   else if(b.id==='wSave'){if(logWeight(parseFloat($('wIn').value)))show();else $('wIn').focus()}
   else if(b.id==='endRest'){D.session.fin=Date.now()-winPlan().C*H;roll();show()}
-  else if(b.id==='resetDay'){LOG('session_reset');for(const k in D.lifts)D.lifts[k]=D.lifts[k].filter(x=>x.sid!==D.session.start);D.session.checks={};D.session.sets={};D.session.fin=null;save();show()}
+  else if(b.id==='resetDay'){const [d,n]=count();askDel(`This clears everything logged in the current workout (${d} of ${n} exercises, all sets with weight and reps) and starts it over. It can't be undone.`,'Reset session',()=>{LOG('session_reset');for(const k in D.lifts)D.lifts[k]=D.lifts[k].filter(x=>x.sid!==D.session.start);D.session.checks={};D.session.sets={};D.session.fin=null;save();show()},'Reset session?')}
 });
 function addMeal(name,kcal,prot,x){const k=dayKey(Date.now()),m={name,kcal:+kcal||0,prot:+prot||0,...(x||{}),t:Date.now()};(D.meals[k]=D.meals[k]||[]).push(m);remember(m);LOG('meal',m);save();show()}
 
