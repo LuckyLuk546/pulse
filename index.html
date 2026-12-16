@@ -482,7 +482,7 @@ header>div{max-width:520px;margin:0 auto;display:flex;justify-content:space-betw
   <div class="row"><button id="eqAll">Tick all</button><button id="eqX" class="go">Done</button></div>
 </div></div>
 
-<script>window.PULSEV='86';
+<script>window.PULSEV='87';
 {
 const $=id=>document.getElementById(id);
 const C=326.7,H=36e5,KEY='pulse_v2';
@@ -786,7 +786,7 @@ const CHEV='<svg class="i" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
 function mealRow(x,i,k,whose){const r=calc(),op=MOPEN.has(x.t),pc=(a,b)=>Math.min(100,b?a/b*100:0),
   mb=(lab,a,b,u)=>`<b>${lab}</b> <small>${fmt(a)} ${u} · ${Math.round(b?a/b*100:0)}% of ${whose} ${fmt(b)}</small><div class="bar"><i data-w="${pc(a,b)}" style="width:${op?pc(a,b):0}%"></i></div>`;
   return `<li${op?' class="open"':''} data-mt="${x.t}"><div class="mh"><button type="button" class="mt" data-mopen="${x.t}" aria-expanded="${op}"><div><b>${esc(x.name)}</b><br><small>${x.pending?'? kcal · ? g protein · Waiting for estimate':`${x.kcal} kcal · ${x.prot||0} g protein${x.ai?' · AI estimate':''}`} · ${clock(x.t)}</small></div><svg class="i" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button><button data-del="${i}" data-dk="${k}" aria-label="Delete ${esc(x.name)}">×</button></div>
-    <div class="md"><div><div class="in">${x.pending?`<small>Saved while the AI was unavailable. It will be estimated automatically as soon as possible.${x.desc?'<br>Note: '+esc(x.desc):''}${x.img?'<br>Photo saved.':''}</small>`:''}${x.pending?'':mb('Calories',x.kcal||0,r.kcal,'kcal')}${mb('Protein',x.prot||0,r.prot,'g')}${x.carbs||x.fat?mb('Carbs',x.carbs||0,r.carbs,'g')+mb('Fat',x.fat||0,r.fat,'g'):'<small>Added by hand: no carbs or fat info.</small>'}
+    <div class="md"><div><div class="in">${x.pending?`<small style="display:block">Waiting for the AI. It will be estimated automatically as soon as possible.${x.desc?'<br>Note: '+esc(x.desc):''}${x.img?'<br>Photo saved.':''}</small>`:''}${x.pending?'':mb('Calories',x.kcal||0,r.kcal,'kcal')+mb('Protein',x.prot||0,r.prot,'g')+(x.carbs||x.fat?mb('Carbs',x.carbs||0,r.carbs,'g')+mb('Fat',x.fat||0,r.fat,'g'):'<small>Added by hand: no carbs or fat info.</small>')}
     ${!x.pending&&x.items&&x.items.length?`<ul>${x.items.map(it=>`<li>${esc(it.name)}${it.grams?` · ${Math.round(+it.grams||0)} g`:''}${it.kcal?` · ${Math.round(+it.kcal||0)} kcal`:''}</li>`).join('')}</ul>`:''}</div></div></div></li>`}
 function pctTag(a,b){if(!b)return'';const v=Math.round(a/b*100);return `<small class="pct">${v}%</small>`}
 function dayBlock(k,label){const m=D.meals[k]||[],r=calc(),kc=sum(m,'kcal'),pr=sum(m,'prot'),cb=sum(m,'carbs'),ft=sum(m,'fat'),op=DOPEN.has(k),pc=(a,b)=>Math.min(100,b?a/b*100:0);
