@@ -482,7 +482,7 @@ header>div{max-width:520px;margin:0 auto;display:flex;justify-content:space-betw
   <div class="row"><button id="eqAll">Tick all</button><button id="eqX" class="go">Done</button></div>
 </div></div>
 
-<script>window.PULSEV='85';
+<script>window.PULSEV='86';
 {
 const $=id=>document.getElementById(id);
 const C=326.7,H=36e5,KEY='pulse_v2';
@@ -1620,12 +1620,19 @@ async function estimateMeal(desc,blob){
 /* Meals saved while the AI was unavailable: estimated later, automatically */
 async function smallPhoto(blob){try{const bmp=await createImageBitmap(blob),sc=Math.min(1,640/Math.max(bmp.width,bmp.height)),cv=document.createElement('canvas');
   cv.width=Math.round(bmp.width*sc);cv.height=Math.round(bmp.height*sc);cv.getContext('2d').drawImage(bmp,0,0,cv.width,cv.height);return cv.toDataURL('image/jpeg',.72)}catch(e){return ''}}
-async function queueMeal(desc,blob){const t=Date.now(),k=dayKey(t),img=blob?await smallPhoto(blob):'';
-  const m={name:(desc||'Meal').slice(0,60),kcal:0,prot:0,carbs:0,fat:0,pending:true,desc,img,t};(D.meals[k]=D.meals[k]||[]).push(m);LOG('meal_pending',{t,desc});save();show()}
+function pendMeal(desc,img,t){t=t||Date.now();const k=dayKey(t),m={name:(desc||'Meal').slice(0,60),kcal:0,prot:0,carbs:0,fat:0,pending:true,desc,img:img||'',t};
+  (D.meals[k]=D.meals[k]||[]).push(m);D.meals[k].sort((a,b)=>a.t-b.t);LOG('meal_pending',{t,desc});return m}
+async function queueMeal(desc,blob){const m=pendMeal(desc,blob?await smallPhoto(blob):'');save();show();return m}
+/* An estimate in progress is kept as a draft; if the screen turns off or the app is closed, it becomes a waiting meal */
+let CUR=null;
+function draftToMeal(){if(CUR&&!CUR.m&&D.estDraft){CUR.m=pendMeal(D.estDraft.desc,D.estDraft.img,D.estDraft.t);delete D.estDraft;save()}}
+if(D.estDraft){pendMeal(D.estDraft.desc,D.estDraft.img,D.estDraft.t);delete D.estDraft;save()}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')draftToMeal()});
+window.addEventListener('pagehide',draftToMeal);
 let PBUSY=false;
 async function runPending(){
   if(PBUSY||!navigator.onLine)return;if(STANDALONE&&!LS('pulse_gemini'))return;if(!STANDALONE&&!SAMPLE)return;
-  const list=[];for(const k in D.meals)for(const m of D.meals[k]||[])if(m&&m.pending)list.push(m);if(!list.length)return;
+  const list=[];for(const k in D.meals)for(const m of D.meals[k]||[])if(m&&m.pending&&!(CUR&&CUR.m===m))list.push(m);if(!list.length)return;
   PBUSY=true;
   try{for(const m of list){
     let blob=null;if(m.img){try{blob=await (await fetch(m.img)).blob()}catch(e){}}
@@ -1652,11 +1659,16 @@ $('aiGo').onclick=async()=>{
   const tick=()=>{const e=Date.now()-t0,p=97*(1-Math.exp(-2.3*e/avg)),left=Math.round((avg-e)/1000);if(!$('epBar'))return;
     $('epBar').style.width=p.toFixed(1)+'%';$('epTxt').textContent=`${Math.floor(e/1000)} s · `+(left>0?`about ${left} s left`:e<avg*2.5?'almost done…':'taking longer than usual, still working…')};
   tick();const iv=setInterval(tick,250);
-  try{aiRes=await estimateMeal(desc,aiBlob);clearInterval(iv);
-    D.estMs=D.estMs||{};D.estMs[kind]=[...(D.estMs[kind]||[]),Date.now()-t0].slice(-8);save();
-    if($('epBar'))$('epBar').style.width='100%';renderEst()}
+  const blob=aiBlob;CUR={};D.estDraft={desc,img:blob?await smallPhoto(blob):'',t:Date.now()};save();if(document.visibilityState==='hidden')draftToMeal();
+  try{const res=await estimateMeal(desc,blob);clearInterval(iv);
+    D.estMs=D.estMs||{};D.estMs[kind]=[...(D.estMs[kind]||[]),Date.now()-t0].slice(-8);
+    if(CUR.m){const m=CUR.m;CUR=null;if(m.pending){Object.assign(m,{name:res.name,kcal:res.kcal,prot:res.prot,carbs:res.carbs,fat:res.fat,items:res.items,ai:true,aiKcal:res.kcal});delete m.pending;delete m.img;remember(m);LOG('meal',m)}
+      save();clearAi();show();flash('Estimated and saved: '+m.name+' · '+m.kcal+' kcal')}
+    else{CUR=null;delete D.estDraft;save();aiRes=res;if($('epBar'))$('epBar').style.width='100%';renderEst()}}
   catch(err){clearInterval(iv);$('aiOut').innerHTML='';
-    if(err&&(err.code==='nokey'||err.code==='not_granted')){
+    const was=CUR&&CUR.m;CUR=null;delete D.estDraft;save();
+    if(was){clearAi();$('aiOut').innerHTML='<p class="mute">Couldn\'t get an estimate yet. The meal is saved and will be estimated automatically as soon as possible.</p>';show()}
+    else if(err&&(err.code==='nokey'||err.code==='not_granted')){
       $('aiOut').innerHTML=`<p class="mute">${err.code==='nokey'?'Add your free Gemini API key in your profile first.':'AI estimates were not allowed.'}</p>`}
     else{const hadImg=!!aiBlob;await queueMeal(desc,aiBlob);clearAi();
       $('aiOut').innerHTML=`<p class="mute">Couldn't get an estimate right now${err&&err.code==='http'?' (Gemini said: '+esc(err.message)+')':err&&err.code==='rate_limited'?' (Gemini is busy)':err&&err.code==='timeout'?' (it took too long)':''}. The meal is saved with your ${hadImg?'photo and ':''}note, and the calories will be estimated automatically as soon as possible.</p>`}
