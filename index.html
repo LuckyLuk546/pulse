@@ -45,6 +45,8 @@ h1,h2{margin:0;line-height:1.1}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 .pct{float:right;margin-left:8px;white-space:nowrap}
+
+.eprog{margin-top:14px}.eprog .bar{height:10px;margin:0 0 6px}.eprog .bar i{transition:width .25s linear}.eprog small{color:var(--mute)}
 </style>
 </head>
 <body>
@@ -480,7 +482,7 @@ header>div{max-width:520px;margin:0 auto;display:flex;justify-content:space-betw
   <div class="row"><button id="eqAll">Tick all</button><button id="eqX" class="go">Done</button></div>
 </div></div>
 
-<script>window.PULSEV='84';
+<script>window.PULSEV='85';
 {
 const $=id=>document.getElementById(id);
 const C=326.7,H=36e5,KEY='pulse_v2';
@@ -1611,7 +1613,8 @@ Write the meal name and every food name in everyday Danish, as a Dane would say 
 Reply with JSON only, in this shape:
 {"name":"short meal name in Danish","items":[{"name":"food in Danish","grams":0,"kcal":0}],"kcal":0,"protein_g":0,"carbs_g":0,"fat_g":0,"confidence":"low|medium|high","note":"one short sentence on what affects accuracy most"}`}
 async function estimateMeal(desc,blob){
-  const r=STANDALONE?await gemini(mealPrompt(desc,!!blob),blob):await SAMPLE.json(mealPrompt(desc,!!(blob&&IMGOK)),blob&&IMGOK?{images:[blob]}:{});
+  const to=new Promise((_,no)=>setTimeout(()=>no({code:'timeout'}),75000));
+  const r=await Promise.race([to,(async()=>STANDALONE?await gemini(mealPrompt(desc,!!blob),blob):await SAMPLE.json(mealPrompt(desc,!!(blob&&IMGOK)),blob&&IMGOK?{images:[blob]}:{}))()]);
   return {name:String(r.name||desc||'Meal').slice(0,60),kcal:num(r.kcal),prot:num(r.protein_g),carbs:num(r.carbs_g),fat:num(r.fat_g),items:Array.isArray(r.items)?r.items.slice(0,12):[],conf:String(r.confidence||''),note:String(r.note||'')};
 }
 /* Meals saved while the AI was unavailable: estimated later, automatically */
@@ -1642,13 +1645,21 @@ $('aiGo').onclick=async()=>{
   if(km){const pm=desc.match(/(\d+)\s*g?\s*(protein|prot|p)\b/i);
     const nm=desc.replace(km[0],'').replace(pm?pm[0]:'','').replace(/[,·\-\s]+$|^[,·\-\s]+/g,'').trim()||'Meal';
     aiRes={name:nm.slice(0,60),kcal:num(km[1]),prot:pm?num(pm[1]):0,carbs:0,fat:0,items:[],conf:'',note:'',manual:true};renderEst();return}
-  $('aiGo').disabled=true;$('aiGo').textContent='Estimating…';$('aiOut').innerHTML='';
-  try{aiRes=await estimateMeal(desc,aiBlob);renderEst()}
-  catch(err){
+  $('aiGo').disabled=true;$('aiGo').textContent='Estimating…';
+  /* progress: no real progress from the AI, so the bar follows how long your recent estimates took */
+  const kind=aiBlob?'img':'txt',hist=(D.estMs&&D.estMs[kind])||[],avg=hist.length?hist.reduce((a,b)=>a+b,0)/hist.length:(aiBlob?14000:8000),t0=Date.now();
+  $('aiOut').innerHTML=`<div class="eprog"><div class="bar"><i id="epBar" style="width:0%"></i></div><small id="epTxt"></small></div>`;
+  const tick=()=>{const e=Date.now()-t0,p=97*(1-Math.exp(-2.3*e/avg)),left=Math.round((avg-e)/1000);if(!$('epBar'))return;
+    $('epBar').style.width=p.toFixed(1)+'%';$('epTxt').textContent=`${Math.floor(e/1000)} s · `+(left>0?`about ${left} s left`:e<avg*2.5?'almost done…':'taking longer than usual, still working…')};
+  tick();const iv=setInterval(tick,250);
+  try{aiRes=await estimateMeal(desc,aiBlob);clearInterval(iv);
+    D.estMs=D.estMs||{};D.estMs[kind]=[...(D.estMs[kind]||[]),Date.now()-t0].slice(-8);save();
+    if($('epBar'))$('epBar').style.width='100%';renderEst()}
+  catch(err){clearInterval(iv);$('aiOut').innerHTML='';
     if(err&&(err.code==='nokey'||err.code==='not_granted')){
       $('aiOut').innerHTML=`<p class="mute">${err.code==='nokey'?'Add your free Gemini API key in your profile first.':'AI estimates were not allowed.'}</p>`}
     else{const hadImg=!!aiBlob;await queueMeal(desc,aiBlob);clearAi();
-      $('aiOut').innerHTML=`<p class="mute">Couldn't get an estimate right now${err&&err.code==='http'?' (Gemini said: '+esc(err.message)+')':err&&err.code==='rate_limited'?' (Gemini is busy)':''}. The meal is saved with your ${hadImg?'photo and ':''}note, and the calories will be estimated automatically as soon as possible.</p>`}
+      $('aiOut').innerHTML=`<p class="mute">Couldn't get an estimate right now${err&&err.code==='http'?' (Gemini said: '+esc(err.message)+')':err&&err.code==='rate_limited'?' (Gemini is busy)':err&&err.code==='timeout'?' (it took too long)':''}. The meal is saved with your ${hadImg?'photo and ':''}note, and the calories will be estimated automatically as soon as possible.</p>`}
   }
   $('aiGo').disabled=false;$('aiGo').textContent='Estimate calories';
 };
